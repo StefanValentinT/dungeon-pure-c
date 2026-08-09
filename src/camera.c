@@ -36,8 +36,8 @@ void update_camera(Camera *camera, bool locked, Vector2 mouse_delta)
 		    camera, -mouse_delta.x * camera_mouse_move_sensitivity, false
 		);
 		CameraPitch(
-		    camera, -mouse_delta.y * camera_mouse_move_sensitivity, false,
-		    false, false
+		    camera, -mouse_delta.y * camera_mouse_move_sensitivity, true, false,
+		    false
 		);
 	}
 }

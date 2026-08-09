@@ -15,15 +15,18 @@ plug_on_hot_reload_fun plug_on_hot_reload = NULL;
 plug_exit_fun plug_exit = NULL;
 Plug plug = {0};
 
-void *load_function(void *lib, const char *name, bool *err)
+#define LOAD_FUNC(lib, name, target, err)                                      \
+	load_function((lib), (name), (void **)&(target), (err))
+
+void load_function(void *lib, const char *name, void **target_ptr, bool *err)
 {
-	void *fun = dlsym(lib, name);
-	if (fun == NULL)
+	*(void **)(target_ptr) = dlsym(lib, name);
+
+	if (*target_ptr == NULL)
 	{
-		fprintf(stderr, "Error: Could not find %s", name);
+		fprintf(stderr, "Error: Could not find %s\n", name);
 		*err = true;
 	}
-	return fun;
 }
 
 bool reload_libplug(void)
@@ -41,12 +44,12 @@ bool reload_libplug(void)
 		);
 	}
 
-	plug_init = load_function(libplug, "plug_init", &err);
-	plug_update = load_function(libplug, "plug_update", &err);
-	plug_should_exit = load_function(libplug, "plug_should_exit", &err);
-	plug_should_reload = load_function(libplug, "plug_should_reload", &err);
-	plug_on_hot_reload = load_function(libplug, "plug_on_hot_reload", &err);
-	plug_exit = load_function(libplug, "plug_exit", &err);
+	LOAD_FUNC(libplug, "plug_init", plug_init, &err);
+	LOAD_FUNC(libplug, "plug_update", plug_update, &err);
+	LOAD_FUNC(libplug, "plug_should_exit", plug_should_exit, &err);
+	LOAD_FUNC(libplug, "plug_should_reload", plug_should_reload, &err);
+	LOAD_FUNC(libplug, "plug_on_hot_reload", plug_on_hot_reload, &err);
+	LOAD_FUNC(libplug, "plug_exit", plug_exit, &err);
 
 	return !err;
 }
