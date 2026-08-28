@@ -1,0 +1,2 @@
+-I../lib
+-I/opt/X11/include

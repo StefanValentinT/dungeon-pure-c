@@ -1,5 +1,5 @@
 .DS_Store
-/lib
+/res/*
+/lib/*
+/out
 /build
-nob
-nob.old
