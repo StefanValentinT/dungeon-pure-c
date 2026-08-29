@@ -1,10 +1,42 @@
 #ifndef FONT_H
 #define FONT_H
 
+#include "../game.h"
+
 extern char glyphs[128][6][6];
+
+void render_text(int x, int y, char* text, int scale, Color color);
 
 #endif
 #if __INCLUDE_LEVEL__ == 0
+
+#include "display.c"
+
+void render_text(int x, int y, char* text, int scale, Color color)
+{
+	for (; *text != '\0'; text++)
+	{
+		for (int gX = 0; gX < 6; gX++)
+		{
+			for (int gY = 0; gY < 6; gY++)
+			{
+				if (glyphs[*text][gY][gX] == 1)
+				{
+					for (int sX = 0; sX < scale; sX++)
+					{
+						for (int sY = 0; sY < scale; sY++)
+						{
+							int px = x + gX * scale + sX;
+							int py = y + gY * scale + sY;
+							put_checked(px, py, color);
+						}
+					}
+				}
+			}
+		}
+		x += 5 * scale;
+	}
+}
 
 char glyphs[128][6][6] = {
               ['a'] =

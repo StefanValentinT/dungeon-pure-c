@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <time.h>
 
 #define RGFW_GL_RENDERER
 // #define X11_RENDERER
@@ -32,18 +33,82 @@ FileInfo fileInfo(char* path)
 	return (FileInfo){true, st.st_mtime};
 }
 
-void mysystem(char* cmd)
+void mysystem(const char* cmd)
 {
 	printf("[RUN] %s\n", cmd);
+
+	clock_t start = clock();
 	system(cmd);
+	clock_t end = clock();
+
+	double seconds = (double)(end - start) / CLOCKS_PER_SEC;
+	printf("[DONE] Finished in %.6f seconds.\n\n", seconds);
+}
+
+bool needs_rebuild(char* input_name, char* output_name)
+{
+	FileInfo inputInfo = fileInfo(input_name);
+	FileInfo outputInfo = fileInfo(output_name);
+	if (!inputInfo.exists)
+	{
+		fprintf(stderr, "Source file does not exist in '%s'.", input_name);
+		exit(EXIT_FAILURE);
+	}
+	if (!outputInfo.exists || outputInfo.lastModified < inputInfo.lastModified)
+	{
+		return true;
+	}
+	else
+	{
+		return false;
+	}
+}
+
+void rebuild(char* exe_name)
+{
+	char cmd[256];
+
+	if (needs_rebuild(__FILE__, exe_name))
+	{
+		snprintf(cmd, sizeof(cmd), "gcc -o %s %s", exe_name, __FILE__);
+		system(cmd);
+		printf("Succesfully rebuilt the build script.\n");
+		printf("Running the new build script artifact.\n");
+		system(exe_name);
+		abort();
+	}
+	else
+	{
+		printf("Build script artifact is now up to date.\n");
+	}
+	printf("\n");
+}
+
+void build_tools()
+{
+	mysystem("gcc -o out/ttf2native build-src/ttf2native.c");
+	mysystem("./out/ttf2native res/fonts/monogram.ttf out/assets/monogram.h monogram");
+	mysystem("./out/ttf2native res/fonts/iosevka.ttf out/assets/iosevka.h iosevka");
 }
 
 #define CMD_SIZE 2048
 
-int main(void)
+int main(int argc, char** argv)
 {
-	char command[CMD_SIZE];
+	if (argc != 1)
+	{
+		fprintf(stderr, "'%s' takes no arguments but received %d.", argv[0], argc);
+		abort();
+	}
+	rebuild(argv[0]);
+
 	system("mkdir -p out");
+	system("rm -rf out/assets");
+	system("mkdir out/assets");
+
+	build_tools();
+
+	char command[CMD_SIZE];
 	char* cflags = "-Wall -Wextra -std=c23 -pedantic -g";
 
 	// Game logic
@@ -52,7 +117,11 @@ int main(void)
 	int cmd_len = 0;
 	DIR* src;
 	struct dirent* ent;
-	cmd_len += snprintf(command, sizeof(command), "gcc -shared -o out/libgame.so -Isrc %s", cflags);
+	cmd_len += snprintf(
+	    command, sizeof(command),
+	    "gcc -shared -o out/libgame.so -O3 -flto -include src/prelude.h -Isrc -Iout/assets %s",
+	    cflags
+	);
 	if ((src = opendir("src")) != NULL)
 	{
 		while ((ent = readdir(src)) != NULL)
@@ -99,14 +168,7 @@ int main(void)
 	appBuildOptions = "-Ilib -lgl";
 #endif
 
-	FileInfo infoSource = fileInfo(appSource);
-	if (!infoSource.exists)
-	{
-		fprintf(stderr, "Application does not exist in '%s'.", appSource);
-		return EXIT_FAILURE;
-	}
-	FileInfo infoBinary = fileInfo(appBinary);
-	if (!infoBinary.exists || infoSource.lastModified > infoBinary.lastModified)
+	if (needs_rebuild(appSource, appBinary))
 	{
 		snprintf(
 		    command, sizeof(command),

@@ -6,3 +6,4 @@ BreakBeforeBraces: Allman
 AlignAfterOpenBracket: BlockIndent
 PointerAlignment: Left
 ColumnLimit: 100
+AllowShortFunctionsOnASingleLine: None

@@ -90,16 +90,19 @@ Key rgfwKeyToKey(RGFW_key key)
 		return KeyTab;
 	case RGFW_keyEnter:
 		return KeyEnter;
-	case RGFW_keyShiftL | RGFW_keyShiftR:
+	case RGFW_keyShiftL:
+	case RGFW_keyShiftR:
 		return KeyShift;
 	case RGFW_keyEscape:
 		return KeyEsc;
 
 	default:
-		fprintf(stderr, "Unsupported key %d", key);
+		fprintf(stderr, "Unsupported key %d\n", key);
 		abort();
 	}
 }
+
+static bool keyMap[KeyCount];
 
 int main(void)
 {
@@ -216,11 +219,13 @@ int main(void)
 			}
 			else if (event.type == RGFW_keyPressed)
 			{
-				game_key_down(rgfwKeyToKey(event.key.value));
+				Key key = rgfwKeyToKey(event.key.value);
+				keyMap[key] = true;
 			}
 			else if (event.type == RGFW_keyReleased)
 			{
-				game_key_up(rgfwKeyToKey(event.key.value));
+				Key key = rgfwKeyToKey(event.key.value);
+				keyMap[key] = false;
 			}
 			else if (event.type == RGFW_mouseButtonPressed)
 			{
@@ -229,6 +234,14 @@ int main(void)
 			else if (locked && event.type == RGFW_mouseRawMotion)
 			{
 				game_mouse_moved(event.delta.x, event.delta.y);
+			}
+		}
+
+		for (int i = 0; i < KeyCount; i++)
+		{
+			if (keyMap[i])
+			{
+				game_key_down(i);
 			}
 		}
 
