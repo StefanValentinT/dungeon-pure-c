@@ -196,10 +196,8 @@ int main(void)
 	    GL_UNSIGNED_BYTE, 0
 	);
 
-	// 1 millisecond faster than required
-	// 60 fps becomes circa 63.8
-	u64 delta_time = NANOS_IN_SEC / game.fps - 1000000;
-	printf("d = %llu", delta_time);
+	u64 delta_time = NANOS_IN_SEC / game.fps;
+	printf("target delta time = %llu\n", delta_time);
 
 	u64 start, end, delta;
 	bool locked = false;
@@ -294,10 +292,10 @@ int main(void)
 
 		end = get_time();
 		delta = end - start;
-		// if (delta < delta_time)
-		// {
-		// 	usleep((delta_time - delta) / 1000);
-		// }
+		if (delta < delta_time)
+		{
+			usleep((delta_time - delta) / 1000);
+		}
 	}
 
 	RGFW_window_close(win);

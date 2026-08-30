@@ -7,3 +7,4 @@ AlignAfterOpenBracket: BlockIndent
 PointerAlignment: Left
 ColumnLimit: 100
 AllowShortFunctionsOnASingleLine: None
+BreakStringLiterals: false

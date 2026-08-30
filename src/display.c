@@ -19,12 +19,6 @@
 
 extern Color display[DISPLAY_LEN];
 
-typedef enum
-{
-	MONOGRAM,
-	IOSEVKA
-} Font;
-
 void clear_screen(Color color);
 void put(u32 x, u32 y, Color c);
 void put_checked(u32 x, u32 y, Color c);
@@ -32,14 +26,12 @@ void put_checked(u32 x, u32 y, Color c);
 void draw_line(vec2 p1, vec2 p2, Color color);
 void draw_triangle(vec2 a, vec2 b, vec2 c, Color color);
 void draw_fps(double fps);
-void draw_text(
-    vec2 pos, const char* message, size msg_len, Color color, bool monochrome
-);
-void set_font(Font font);
+void draw_text(vec2 pos, const char* message, size msg_len, Color color, bool monochrome);
 
 #endif
 #if __INCLUDE_LEVEL__ == 0
 
+#include "resources.c"
 #include <stdio.h>
 
 Color display[DISPLAY_WIDTH * DISPLAY_HEIGHT];
@@ -118,22 +110,32 @@ void draw_triangle(vec2 a, vec2 b, vec2 c, Color color)
 	int bbminy = min(min(a.y, b.y), c.y);
 	int bbmaxx = max(max(a.x, b.x), c.x);
 	int bbmaxy = max(max(a.y, b.y), c.y);
+
+	u32 width = bbmaxx - bbminx;
+	u32 height = bbmaxy - bbminy;
+
 	int area = signed_triangle_area(a.x, a.y, b.x, b.y, c.x, c.y);
-	// for (int x = bbminx; x <= bbmaxx; x++)
-	// {
-	// 	for (int y = bbminy; y <= bbmaxy; y++)
-	// 	{
-	// 		double alpha = signed_triangle_area(x, y, b.x, b.y, c.x, c.y) / area;
-	// 		double beta = signed_triangle_area(x, y, c.x, c.y, a.x, a.y) / area;
-	// 		double gamma = signed_triangle_area(x, y, a.x, a.y, b.x, b.y) / area;
-	// 		if (alpha < 0 || beta < 0 || gamma < 0)
-	// 			continue;
-	// 		put(x, y, color);
-	// 	}
-	// }
-	draw_line(a, b, GREEN);
-	draw_line(b, c, GREEN);
-	draw_line(c, a, RED);
+	const Color* col;
+	for (int x = bbminx; x < bbmaxx; x++)
+	{
+		for (int y = bbminy; y < bbmaxy; y++)
+		{
+			double alpha = signed_triangle_area(x, y, b.x, b.y, c.x, c.y) / area;
+			double beta = signed_triangle_area(x, y, c.x, c.y, a.x, a.y) / area;
+			double gamma = signed_triangle_area(x, y, a.x, a.y, b.x, b.y) / area;
+
+			if (alpha < 0 || beta < 0 || gamma < 0)
+				continue;
+
+			u32 localx = x - bbminx;
+			u32 localy = y - bbminy;
+			col = get_texture_color(localx, localy, width, height, GRASS_SIDE);
+			if (col != NULL)
+			{
+				put(x, y, *col);
+			}
+		}
+	}
 }
 
 void draw_fps(double fps)
@@ -152,20 +154,7 @@ void draw_fps(double fps)
 	draw_text(make_vec2(10, 10), msg, sizeof(msg), fps_color, false);
 }
 
-typedef struct
-{
-	i32 x0, y0, x1, y1, xoff, yoff;
-	float xadvance;
-} bakedchar;
-
-static bakedchar* font_char_data;
-static unsigned char* font_data;
-static i32 font_width, font_height, font_first_char;
-static i32 font_min_xoff, font_min_yoff;
-
-void draw_text(
-    vec2 pos, const char* message, size msg_len, Color color, bool monochrome
-)
+void draw_text(vec2 pos, const char* message, size msg_len, Color color, bool monochrome)
 {
 	i32 pen_x = pos.x - font_min_xoff;
 	i32 pen_y = pos.y - font_min_yoff;
@@ -198,37 +187,6 @@ void draw_text(
 			}
 		}
 		pen_x += cdata.xadvance;
-	}
-}
-
-#include "iosevka.h"
-#include "monogram.h"
-
-void set_font(Font font)
-{
-	switch (font)
-	{
-	case MONOGRAM:
-		font_width = monogram_WIDTH;
-		font_height = monogram_HEIGHT;
-		font_first_char = monogram_FIRST_CHAR;
-		font_min_xoff = monogram_MIN_XOFF;
-		font_min_yoff = monogram_MIN_YOFF;
-
-		font_char_data = monogram_char_data;
-		font_data = monogram_data;
-		break;
-
-	case IOSEVKA:
-		font_width = iosevka_WIDTH;
-		font_height = iosevka_HEIGHT;
-		font_first_char = iosevka_FIRST_CHAR;
-		font_min_xoff = iosevka_MIN_XOFF;
-		font_min_yoff = iosevka_MIN_YOFF;
-
-		font_char_data = iosevka_char_data;
-		font_data = iosevka_data;
-		break;
 	}
 }
 

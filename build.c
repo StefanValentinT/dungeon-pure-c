@@ -38,11 +38,18 @@ void mysystem(const char* cmd)
 	printf("[RUN] %s\n", cmd);
 
 	clock_t start = clock();
-	system(cmd);
+	int exit_code = system(cmd);
 	clock_t end = clock();
 
 	double seconds = (double)(end - start) / CLOCKS_PER_SEC;
-	printf("[DONE] Finished in %.6f seconds.\n\n", seconds);
+	if (exit_code == 0)
+	{
+		printf("[DONE] Finished in %.6f seconds.\n\n", seconds);
+	}
+	else
+	{
+		printf("[SIG %d] Exited erroneously in %.6f seconds.\n\n", exit_code, seconds);
+	}
 }
 
 bool needs_rebuild(char* input_name, char* output_name)
@@ -87,8 +94,13 @@ void rebuild(char* exe_name)
 void build_tools()
 {
 	mysystem("gcc -o out/ttf2native build-src/ttf2native.c");
-	mysystem("./out/ttf2native res/fonts/monogram.ttf out/assets/monogram.h monogram -s 12");
-	mysystem("./out/ttf2native res/fonts/iosevka.ttf out/assets/iosevka.h iosevka -s 32");
+	mysystem("./out/ttf2native res/fonts/monogram.ttf out/assets/font_monogram.h MONOGRAM -s 12");
+	mysystem("./out/ttf2native res/fonts/iosevka.ttf out/assets/font_iosevka.h IOSEVKA -s 32");
+
+	mysystem("gcc -o out/png2native build-src/png2native.c");
+	mysystem(
+	    "./out/png2native res/textures/grass_side.png out/assets/texture_grass_side.h GRASS_SIDE"
+	);
 }
 
 #define CMD_SIZE 2048

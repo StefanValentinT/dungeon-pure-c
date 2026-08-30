@@ -8,10 +8,11 @@
 #include <string.h>
 
 #include "display.c"
+#include "resources.c"
 
-#define FPS 60
+#define FPS 400
 
-#define AUDIO_SAMPLE_RATE 44100
+#define AUDIO_SAMPLE_RATE 44000
 static_assert(AUDIO_SAMPLE_RATE % FPS == 0, "Audio sample rate must be divisible by fps.");
 #define AUDIO_CHANNELS 2
 #define AUDIO_FRAMES (AUDIO_SAMPLE_RATE / FPS)
@@ -24,14 +25,13 @@ static_assert(AUDIO_SAMPLE_RATE % FPS == 0, "Audio sample rate must be divisible
 static i16 audio[AUDIO_CAPACITY];
 static bool lockMouseOnNextFrame = false;
 
-#define CAMERA_SPEED 100.0
+#define CAMERA_SPEED 200.0
 #define CAMERA_SENSITIVITY 0.002
 
 static struct
 {
 	vec3f pos;
 } cam;
-
 
 vec3 camera_movement;
 
@@ -102,8 +102,7 @@ bool projection(vec3 v, vec2* out)
 	const double x_projected = x / z;
 	const double y_projected = y / z;
 
-	const double sx = x_projected * DISPLAY_WIDTH * 0.5 + DISPLAY_WIDTH * 0.5;
-
+	const double sx = x_projected * DISPLAY_HEIGHT * 0.5 + DISPLAY_WIDTH * 0.5;
 	const double sy = -y_projected * DISPLAY_HEIGHT * 0.5 + DISPLAY_HEIGHT * 0.5;
 
 	if (sx < 0.0 || sx >= DISPLAY_WIDTH || sy < 0.0 || sy >= DISPLAY_HEIGHT)
@@ -112,6 +111,25 @@ bool projection(vec3 v, vec2* out)
 	*out = make_vec2((u32)sx, (u32)sy);
 
 	return true;
+}
+
+void draw()
+{
+	vec3 a = make_vec3(-100, -100, 300);
+	vec3 b = make_vec3(-100, 100, 300);
+	vec3 c = make_vec3(100, 100, 300);
+	vec3 d = make_vec3(100, -100, 300);
+
+	vec2 screenA, screenB, screenC, screenD;
+	bool t1 = projection(a, &screenA);
+	bool t2 = projection(b, &screenB);
+	bool t3 = projection(c, &screenC);
+	bool t4 = projection(d, &screenD);
+	if (!t1 || !t2 || !t3 || !t4)
+		return;
+
+	draw_triangle(screenA, screenB, screenC, COL(0xEf, 0x33, 0x77));
+	draw_triangle(screenC, screenD, screenA, COL(0xEf, 0x33, 0x77));
 }
 
 void game_update(float dt)
@@ -129,25 +147,9 @@ void game_update(float dt)
 
 	// audio_update();
 
+	draw();
 	double fps = 1.0 / dt;
 	draw_fps(fps);
-
-	// printf("%s\n", msg);
-
-	vec3 a = make_vec3(-100, -100, 300);
-	vec3 b = make_vec3(-100, 100, 300);
-	vec3 c = make_vec3(100, 100, 300);
-	vec3 d = make_vec3(100, -100, 300);
-
-	vec2 screenA, screenB, screenC, screenD;
-	bool t1 = projection(a, &screenA);
-	bool t2 = projection(b, &screenB);
-	bool t3 = projection(c, &screenC);
-	bool t4 = projection(d, &screenD);
-	if (!t1 || !t2 || !t3 || !t4)
-		return;
-
-	draw_triangle(screenA, screenB, screenC, COL(0xEf, 0x33, 0x77));
 }
 
 void game_key_up(Key key)

@@ -12,7 +12,7 @@ char* read_file(char* path)
 	if (file == NULL)
 	{
 		fprintf(stderr, "Could not open file '%s'.\n", path);
-		abort();
+		exit(1);
 	}
 
 	fseek(file, 0L, SEEK_END);
@@ -23,13 +23,13 @@ char* read_file(char* path)
 	if (buffer == NULL)
 	{
 		fprintf(stderr, "Can not allocate anough memory to read '%s'.\n", path);
-		abort();
+		exit(1);
 	}
 	size_t bytesRead = fread(buffer, sizeof(char), fileSize, file);
 	if (bytesRead < fileSize)
 	{
 		fprintf(stderr, "Could not read entire file '%s'.\n", path);
-		abort();
+		exit(1);
 	}
 	buffer[bytesRead] = '\0';
 
@@ -50,7 +50,7 @@ int main(int argc, char** argv)
 	if (argc != 4 && argc != 6)
 	{
 		fprintf(stderr, "Expected 3 or 5 arguments, but got %d.\n", argc);
-		abort();
+		exit(1);
 	}
 
 	float pixel_height = 32;
@@ -76,12 +76,12 @@ int main(int argc, char** argv)
 		    stderr, "Failed to load bitmap, not enough space to fit all characters, %d left over.",
 		    NUM_CHARS + n
 		);
-		abort();
+		exit(1);
 	}
 	else if (n == 0)
 	{
 		fprintf(stderr, "No characters fit.");
-		abort();
+		exit(1);
 	}
 
 	int8_t min_xoff = 0;
@@ -100,7 +100,7 @@ int main(int argc, char** argv)
 	if (!stbi_write_png(png_path, WIDTH, n, comp, bitmap, WIDTH * sizeof(bitmap[0])))
 	{
 		fprintf(stderr, "Could not write to '%s'.\n", out_path);
-		abort();
+		exit(1);
 	}
 
 	FILE* out = fopen(out_path, "w");
@@ -117,19 +117,18 @@ int main(int argc, char** argv)
 	fprintf(out, "#define %s_MIN_XOFF %d\n", name, min_xoff);
 	fprintf(out, "#define %s_MIN_YOFF %d\n\n", name, min_yoff);
 
-	fprintf(out, "bakedchar %s_char_data[%d] = {\n", name, NUM_CHARS);
+	fprintf(out, "const bakedchar %s_CHAR_DATA[%d] = {\n", name, NUM_CHARS);
 	for (int i = 0; i < NUM_CHARS; i++)
 	{
 		fprintf(
 		    out,
 		    "    { .x0 = %d, .y0 = %d, .x1 = %d, .y1 = %d, .xoff = %d, .yoff = %d, .xadvance = %f },\n",
 		    (int32_t)cdata[i].x0, (int32_t)cdata[i].y0, (uint32_t)cdata[i].x1, (int32_t)cdata[i].y1,
-		    (int32_t)cdata[i].xoff, (int32_t)cdata[i].yoff,
-		    cdata[i].xadvance
+		    (int32_t)cdata[i].xoff, (int32_t)cdata[i].yoff, cdata[i].xadvance
 		);
 	}
 	fprintf(out, "};\n");
-	fprintf(out, "unsigned char %s_data[%d] = {\n", name, WIDTH * HEIGHT);
+	fprintf(out, "const unsigned char %s_DATA[%d] = {\n", name, WIDTH * HEIGHT);
 
 	int pixels_count = WIDTH * n;
 	int row_size = WIDTH;
