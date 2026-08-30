@@ -4,6 +4,7 @@
 #include "third-party/stb_image_write.h"
 #include "third-party/stb_truetype.h"
 #include <stdio.h>
+#include <string.h>
 
 char* read_file(char* path)
 {
@@ -36,8 +37,9 @@ char* read_file(char* path)
 	return buffer;
 }
 
-#define WIDTH 256
-#define HEIGHT 256
+#define WIDTH 512
+#define HEIGHT 512
+#define PIXEL_HEIGHT 12
 #define NUM_CHARS 95
 
 unsigned char bitmap[WIDTH * HEIGHT];
@@ -45,18 +47,25 @@ stbtt_bakedchar cdata[NUM_CHARS]; // ASCII 32..126 is 95 glyphs
 
 int main(int argc, char** argv)
 {
-	if (argc != 4)
+	if (argc != 4 && argc != 6)
 	{
-		fprintf(stderr, "Expected two arguments, but got %d.\n", argc);
+		fprintf(stderr, "Expected 3 or 5 arguments, but got %d.\n", argc);
 		abort();
 	}
+
+	float pixel_height = 32;
+	if (strcmp(argv[4], "-s") == 0)
+	{
+		pixel_height = strtof(argv[5], NULL);
+	}
+	fprintf(stderr, "Font rendered with height %.0fpx.\n", pixel_height);
+
 	char* out_path = argv[2];
 	char png_path[256];
-	snprintf(png_path, 256, "%s.png", out_path); 
+	snprintf(png_path, 256, "%s.png", out_path);
 	char* name = argv[3];
 	unsigned char* font_content = (unsigned char*)read_file(argv[1]);
 
-	float pixel_height = 12; // 6 wide
 	int first_char = 32;
 	int n = stbtt_BakeFontBitmap(
 	    font_content, 0, pixel_height, bitmap, WIDTH, HEIGHT, first_char, NUM_CHARS, cdata
@@ -75,10 +84,22 @@ int main(int argc, char** argv)
 		abort();
 	}
 
+	int8_t min_xoff = 0;
+	int8_t min_yoff = 0;
+
+	for (int i = 0; i < NUM_CHARS; i++)
+	{
+		if (cdata[i].xoff < min_xoff)
+			min_xoff = cdata[i].xoff;
+
+		if (cdata[i].yoff < min_yoff)
+			min_yoff = cdata[i].yoff;
+	}
+
 	int comp = 1;
 	if (!stbi_write_png(png_path, WIDTH, n, comp, bitmap, WIDTH * sizeof(bitmap[0])))
 	{
-	fprintf(stderr, "Could not write to '%s'.\n", out_path);
+		fprintf(stderr, "Could not write to '%s'.\n", out_path);
 		abort();
 	}
 
@@ -91,18 +112,19 @@ int main(int argc, char** argv)
 
 	fprintf(out, "#define %s_FIRST_CHAR %d\n", name, first_char);
 	fprintf(out, "#define %s_WIDTH %d\n", name, WIDTH);
-	fprintf(out, "#define %s_HEIGHT %d\n", name, HEIGHT);
-	fprintf(
-	    out,
-	    "bakedchar %s_char_data[%d] = {\n",
-	    name, NUM_CHARS
-	);
+	fprintf(out, "#define %s_HEIGHT %d\n\n", name, HEIGHT);
+
+	fprintf(out, "#define %s_MIN_XOFF %d\n", name, min_xoff);
+	fprintf(out, "#define %s_MIN_YOFF %d\n\n", name, min_yoff);
+
+	fprintf(out, "bakedchar %s_char_data[%d] = {\n", name, NUM_CHARS);
 	for (int i = 0; i < NUM_CHARS; i++)
 	{
 		fprintf(
 		    out,
-		    "    { .x0 = %d, .y0 = %d, .x1 = %d, .y1 = %d, .xoff = %f, .yoff = %f, .xadvance = %f },\n",
-		    cdata[i].x0, cdata[i].y0, cdata[i].x1, cdata[i].y1, cdata[i].xoff, cdata[i].yoff,
+		    "    { .x0 = %d, .y0 = %d, .x1 = %d, .y1 = %d, .xoff = %d, .yoff = %d, .xadvance = %f },\n",
+		    (int32_t)cdata[i].x0, (int32_t)cdata[i].y0, (uint32_t)cdata[i].x1, (int32_t)cdata[i].y1,
+		    (int32_t)cdata[i].xoff, (int32_t)cdata[i].yoff,
 		    cdata[i].xadvance
 		);
 	}
@@ -116,14 +138,7 @@ int main(int argc, char** argv)
 		fprintf(out, "    ");
 		for (int j = 0; j < row_size && i < pixels_count; j++, i++)
 		{
-			// if (bitmap[i] > 128)
-			// {
-			// 	fprintf(out, "0x1,");
-			// }
-			// else
-			// {
-				fprintf(out, " %d,", bitmap[i] > 100 ? 255 : 0);
-			// }
+			fprintf(out, " %d,", bitmap[i]);
 		}
 		fprintf(out, "\n");
 	}

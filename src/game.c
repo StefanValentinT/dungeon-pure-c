@@ -4,11 +4,10 @@
 #include <math.h>
 #include <stdbool.h>
 #include <stdio.h>
-#include <string.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "display.c"
-#include "font.c"
 
 #define FPS 60
 
@@ -33,13 +32,6 @@ static struct
 	vec3f pos;
 } cam;
 
-typedef struct
-{
-	unsigned short x0,y0,x1,y1;
-	float xoff,yoff,xadvance;
-} bakedchar;
-
-#include "monogram.h"
 
 vec3 camera_movement;
 
@@ -54,6 +46,8 @@ Game game_init()
 	{
 		audio[i] = 1000;
 	}
+
+	set_font(IOSEVKA);
 
 	return (Game){
 	    .fps = FPS,
@@ -122,37 +116,7 @@ bool projection(vec3 v, vec2* out)
 
 void game_update(float dt)
 {
-	clear_screen(RED);
-
-	const char* message = "Hello World!";
-	int scale = 5;
-	int n = strlen(message);
-	float pen_x = 50.0;
-	float pen_y = 100.0;
-
-	for (int i = 0; i < n; i++){
-		bakedchar cdata = monogram_char_data[message[i] - monogram_FIRST_CHAR];
-		for (int dy = cdata.y0; dy < cdata.y1; dy++){
-			for (int dx = cdata.x0; dx < cdata.x1; dx++){
-				unsigned char grey = monogram_data[dy * monogram_WIDTH + dx];
-				int x = pen_x + (dx  - cdata.x0 + cdata.xoff) * scale;
-				int y = pen_y + (dy - cdata.y0 + cdata.yoff) * scale;
-
-    			if (grey != 0) {
-    				for (int sx = 0; sx < scale; sx++){
-    					for (int sy = 0; sy <scale; sy++){
-    						put_checked(x+sx, y+sy, COL(grey, grey, grey));
-    					}
-    				}
-    				// pen_x += scale;
-    				// pen_y += scale;
-    			}
-			}
-		}
-		pen_x += cdata.xadvance * scale;
-	}
-	
-	return;
+	clear_screen(BACKGROUND);
 
 	const double speed = CAMERA_SPEED * dt;
 	cam.pos.x += camera_movement.x * speed;

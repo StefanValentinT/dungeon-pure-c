@@ -87,8 +87,8 @@ void rebuild(char* exe_name)
 void build_tools()
 {
 	mysystem("gcc -o out/ttf2native build-src/ttf2native.c");
-	mysystem("./out/ttf2native res/fonts/monogram.ttf out/assets/monogram.h monogram");
-	mysystem("./out/ttf2native res/fonts/iosevka.ttf out/assets/iosevka.h iosevka");
+	mysystem("./out/ttf2native res/fonts/monogram.ttf out/assets/monogram.h monogram -s 12");
+	mysystem("./out/ttf2native res/fonts/iosevka.ttf out/assets/iosevka.h iosevka -s 32");
 }
 
 #define CMD_SIZE 2048
