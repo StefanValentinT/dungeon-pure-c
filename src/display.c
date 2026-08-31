@@ -2,7 +2,6 @@
 #define DISPLAY_H
 
 #include "../game.h"
-#include "vectors.c"
 
 #define RED COL(0xFF, 0x50, 0x50)
 #define GREEN COL(0x50, 0xFF, 0x50)
@@ -17,12 +16,21 @@
 #define DISPLAY_HEIGHT 600
 #define DISPLAY_LEN (DISPLAY_WIDTH * DISPLAY_HEIGHT)
 
+typedef struct
+{
+	u32 x, y;
+} vec2;
+
 extern Color display[DISPLAY_LEN];
+
+vec2 make_vec2(u32 x, u32 y);
+void print_vec2(vec2 vec);
 
 void clear_screen(Color color);
 void put(u32 x, u32 y, Color c);
 void put_checked(u32 x, u32 y, Color c);
 
+void draw_point(vec2 point, Color c);
 void draw_line(vec2 p1, vec2 p2, Color color);
 void draw_triangle(vec2 a, vec2 b, vec2 c, Color color);
 void draw_fps(double fps);
@@ -35,6 +43,16 @@ void draw_text(vec2 pos, const char* message, size msg_len, Color color, bool mo
 #include <stdio.h>
 
 Color display[DISPLAY_WIDTH * DISPLAY_HEIGHT];
+
+vec2 make_vec2(u32 x, u32 y)
+{
+	return (vec2){.x = x, .y = y};
+}
+
+void print_vec2(vec2 vec)
+{
+	printf("Vec2 {x: %d, y: %d}", vec.x, vec.y);
+}
 
 void clear_screen(Color color)
 {
@@ -54,6 +72,17 @@ void put_checked(u32 x, u32 y, Color c)
 	if (x >= DISPLAY_WIDTH || y >= DISPLAY_HEIGHT)
 		return;
 	put(x, y, c);
+}
+
+void draw_point(vec2 point, Color c)
+{
+	for (int dy = -3; dy <= 3; dy++)
+	{
+		for (int dx = -3; dx <= 3; dx++)
+		{
+			put_checked(point.x + dx, point.y + dy, c);
+		}
+	}
 }
 
 void draw_line(vec2 p1, vec2 p2, Color color)
@@ -127,8 +156,8 @@ void draw_triangle(vec2 a, vec2 b, vec2 c, Color color)
 			if (alpha < 0 || beta < 0 || gamma < 0)
 				continue;
 
-			u32 localx = x - bbminx;
-			u32 localy = y - bbminy;
+			double localx = beta * width;
+			double localy = gamma * height;
 			col = get_texture_color(localx, localy, width, height, GRASS_SIDE);
 			if (col != NULL)
 			{

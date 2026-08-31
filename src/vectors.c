@@ -3,25 +3,11 @@
 
 typedef struct
 {
-	u32 x, y;
-} vec2;
-
-typedef struct
-{
-	i32 x, y, z;
+	double x, y, z;
 } vec3;
 
-typedef struct
-{
-	double x, y, z;
-} vec3f;
-
-vec2 make_vec2(u32 x, u32 y);
-vec3 make_vec3(i32 x, i32 y, i32 z);
-vec3f make_vec3f(double x, double y, double z);
-
-void print_vec3f(vec3f vec);
-void print_vec2(vec2 vec);
+vec3 make_vec3(double x, double y, double z);
+void print_vec3(vec3 vec);
 
 #endif
 #if __INCLUDE_LEVEL__ == 0
@@ -29,58 +15,45 @@ void print_vec2(vec2 vec);
 #include <math.h>
 #include <stdio.h>
 
-vec2 make_vec2(u32 x, u32 y)
-{
-	return (vec2){.x = x, .y = y};
-}
-
-vec3 make_vec3(i32 x, i32 y, i32 z)
+vec3 make_vec3(double x, double y, double z)
 {
 	return (vec3){.x = x, .y = y, .z = z};
 }
-vec3f make_vec3f(double x, double y, double z)
-{
-	return (vec3f){.x = x, .y = y, .z = z};
-}
 
-void print_vec3f(vec3f vec)
+void print_vec3(vec3 vec)
 {
 	printf("Vec3 {x: %f, y: %f, z. %f}", vec.x, vec.y, vec.z);
 }
-void print_vec2(vec2 vec)
-{
-	printf("Vec2 {x: %d, y: %d}", vec.x, vec.y);
-}
 
-static double vec3_dot(vec3f a, vec3f b)
+static double vec3_dot(vec3 a, vec3 b)
 {
 	return a.x * b.x + a.y * b.y + a.z * b.z;
 }
 
-static vec3f vec3_cross(vec3f a, vec3f b)
+static vec3 vec3_cross(vec3 a, vec3 b)
 {
-	return make_vec3f(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x);
+	return make_vec3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x);
 }
 
-static vec3f vec3_add(vec3f a, vec3f b)
+static vec3 vec3_add(vec3 a, vec3 b)
 {
-	return make_vec3f(a.x + b.x, a.y + b.y, a.z + b.z);
+	return make_vec3(a.x + b.x, a.y + b.y, a.z + b.z);
 }
-static vec3f vec3_sub(vec3f a, vec3f b)
+static vec3 vec3_sub(vec3 a, vec3 b)
 {
-	return make_vec3f(a.x - b.x, a.y - b.y, a.z - b.z);
+	return make_vec3(a.x - b.x, a.y - b.y, a.z - b.z);
 }
 
-static vec3f vec3_scale(vec3f v, double s)
+static vec3 vec3_scale(vec3 v, double s)
 {
-	return make_vec3f(v.x * s, v.y * s, v.z * s);
+	return make_vec3(v.x * s, v.y * s, v.z * s);
 }
-static double vec3_length(vec3f v)
+static double vec3_length(vec3 v)
 {
 	return sqrt(vec3_dot(v, v));
 }
 
-static vec3f vec3_normalize(vec3f v)
+static vec3 vec3_normalize(vec3 v)
 {
 	double length = sqrt(vec3_dot(v, v));
 

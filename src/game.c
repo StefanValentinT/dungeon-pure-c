@@ -9,6 +9,7 @@
 
 #include "display.c"
 #include "resources.c"
+#include "vectors.c"
 
 #define FPS 400
 
@@ -30,14 +31,14 @@ static bool lockMouseOnNextFrame = false;
 
 static struct
 {
-	vec3f pos;
+	vec3 pos;
 } cam;
 
 vec3 camera_movement;
 
 Game game_init()
 {
-	cam.pos = make_vec3f(0.0, 0.0, -1.0);
+	cam.pos = make_vec3(0.0, 0.0, -1.0);
 	camera_movement = make_vec3(0, 0, 0);
 
 	clear_screen(BACKGROUND);
@@ -85,9 +86,62 @@ void audio_update()
 	}
 }
 
-static size inline vec_to_pos(vec2 vec)
+size vec_to_pos(vec2 vec)
 {
 	return vec.y * DISPLAY_WIDTH + vec.x;
+}
+
+typedef enum
+{
+	X_AXIS,
+	Y_AXIS,
+	Z_AXIS
+} Axis;
+
+#define ORIGIN (vec3){.x = 0, .y = 0, .z = 0}
+
+vec3 rotate(vec3 pos, vec3 around, double angle, Axis axis)
+{
+	double radians = (angle / 180.0) * M_PI;
+
+	vec3 xAxis = make_vec3(1, 0, 0);
+	vec3 yAxis = make_vec3(0, 1, 0);
+	vec3 zAxis = make_vec3(0, 0, 1);
+
+	pos.x -= around.x;
+	pos.y -= around.y;
+	pos.z -= around.z;
+
+	if (axis == Z_AXIS)
+	{
+		xAxis.x = cos(radians);
+		xAxis.y = sin(radians);
+		yAxis.x = sin(radians + M_PI);
+		yAxis.y = cos(radians);
+	} else if (axis == Y_AXIS)
+	{
+		xAxis.x = cos(radians);
+		xAxis.z = -sin(radians);
+		zAxis.x = sin(radians);
+		zAxis.z = cos(radians);
+	} else if (axis == X_AXIS)
+	{
+		yAxis.y = cos(radians);
+		yAxis.z = -sin(radians);
+		zAxis.y = sin(radians);
+		zAxis.z = cos(radians);
+	}
+
+	vec3 old = pos;
+	pos.x = old.x * xAxis.x + old.y * yAxis.x + old.z * zAxis.x;
+	pos.y = old.x * xAxis.y + old.y * yAxis.y + old.z * zAxis.y;
+	pos.z = old.x * xAxis.z + old.y * yAxis.z + old.z * zAxis.z;
+
+	pos.x += around.x;
+	pos.y += around.y;
+	pos.z += around.z;
+
+	return pos;
 }
 
 bool projection(vec3 v, vec2* out)
@@ -115,10 +169,10 @@ bool projection(vec3 v, vec2* out)
 
 void draw()
 {
-	vec3 a = make_vec3(-100, -100, 300);
-	vec3 b = make_vec3(-100, 100, 300);
-	vec3 c = make_vec3(100, 100, 300);
-	vec3 d = make_vec3(100, -100, 300);
+	vec3 a = rotate(make_vec3(100, -100, 300), ORIGIN, 30.0f, Y_AXIS);
+	vec3 b = rotate(make_vec3(100,  100, 300), ORIGIN, 30.0f, Y_AXIS);
+	vec3 c = rotate(make_vec3(-100, 100, 300), ORIGIN, 30.0f, Y_AXIS);
+	vec3 d = rotate(make_vec3(-100, -100, 300), ORIGIN, 30.0f, Y_AXIS);
 
 	vec2 screenA, screenB, screenC, screenD;
 	bool t1 = projection(a, &screenA);
@@ -130,11 +184,18 @@ void draw()
 
 	draw_triangle(screenA, screenB, screenC, COL(0xEf, 0x33, 0x77));
 	draw_triangle(screenC, screenD, screenA, COL(0xEf, 0x33, 0x77));
+	draw_point(screenA, RED);
+	draw_point(screenB, GREEN);
+	draw_point(screenC, BLUE);
 }
+
+int angle = 0;
 
 void game_update(float dt)
 {
 	clear_screen(BACKGROUND);
+
+	angle++;
 
 	const double speed = CAMERA_SPEED * dt;
 	cam.pos.x += camera_movement.x * speed;
