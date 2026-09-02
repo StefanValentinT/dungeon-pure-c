@@ -144,7 +144,7 @@ vec3 rotate(vec3 pos, vec3 around, double angle, Axis axis)
 	return pos;
 }
 
-bool projection(vec3 v, vec2* out)
+bool projection(vec3 v, vec2* out, double* out_z)
 {
 	const double x = (double)v.x - cam.pos.x;
 	const double y = (double)v.y - cam.pos.y;
@@ -163,6 +163,7 @@ bool projection(vec3 v, vec2* out)
 		return false;
 
 	*out = make_vec2((u32)sx, (u32)sy);
+	*out_z = z;
 
 	return true;
 }
@@ -175,15 +176,16 @@ void draw()
 	vec3 d = rotate(make_vec3(-100, -100, 300), ORIGIN, 30.0f, Y_AXIS);
 
 	vec2 screenA, screenB, screenC, screenD;
-	bool t1 = projection(a, &screenA);
-	bool t2 = projection(b, &screenB);
-	bool t3 = projection(c, &screenC);
-	bool t4 = projection(d, &screenD);
+	double zA, zB, zC, zD;
+	bool t1 = projection(a, &screenA, &zA);
+	bool t2 = projection(b, &screenB, &zB);
+	bool t3 = projection(c, &screenC, &zC);
+	bool t4 = projection(d, &screenD, &zD);
 	if (!t1 || !t2 || !t3 || !t4)
 		return;
 
-	draw_triangle(screenA, screenB, screenC, COL(0xEf, 0x33, 0x77));
-	draw_triangle(screenC, screenD, screenA, COL(0xEf, 0x33, 0x77));
+	draw_triangle(screenA, screenB, screenC, zA, zB, zC, COL(0xEf, 0x33, 0x77), false);
+	draw_triangle(screenC, screenD, screenA, zC, zD, zA, COL(0xEf, 0x33, 0x77), true);
 	draw_point(screenA, RED);
 	draw_point(screenB, GREEN);
 	draw_point(screenC, BLUE);

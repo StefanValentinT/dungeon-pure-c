@@ -32,7 +32,9 @@ void put_checked(u32 x, u32 y, Color c);
 
 void draw_point(vec2 point, Color c);
 void draw_line(vec2 p1, vec2 p2, Color color);
-void draw_triangle(vec2 a, vec2 b, vec2 c, Color color);
+void draw_triangle(
+    vec2 a, vec2 b, vec2 c, double za, double zb, double zc, Color color, bool uv_flipped
+);
 void draw_fps(double fps);
 void draw_text(vec2 pos, const char* message, size msg_len, Color color, bool monochrome);
 
@@ -133,7 +135,9 @@ double signed_triangle_area(int ax, int ay, int bx, int by, int cx, int cy)
 	return .5 * ((by - ay) * (bx + ax) + (cy - by) * (cx + bx) + (ay - cy) * (ax + cx));
 }
 
-void draw_triangle(vec2 a, vec2 b, vec2 c, Color color)
+void draw_triangle(
+    vec2 a, vec2 b, vec2 c, double za, double zb, double zc, Color color, bool uv_flipped
+)
 {
 	int bbminx = min(min(a.x, b.x), c.x);
 	int bbminy = min(min(a.y, b.y), c.y);
@@ -156,8 +160,27 @@ void draw_triangle(vec2 a, vec2 b, vec2 c, Color color)
 			if (alpha < 0 || beta < 0 || gamma < 0)
 				continue;
 
-			double localx = beta * width;
-			double localy = gamma * height;
+			double inverse_z = alpha / za + beta / zb + gamma / zc;
+			double localx, localy;
+			if (!uv_flipped)
+			{
+				// a -> (1, 1)
+				// b -> (1, 0)
+				// c -> (0, 0)
+				localy = (alpha / za) / inverse_z;
+				localx = (localy) + ((beta / zb) / inverse_z);
+			}
+			else
+			{
+				// a -> (0, 0)
+				// b -> (0, 1)
+				// c -> (1, 1)
+				localx = gamma / zc / inverse_z;
+				localy = (beta / zb / inverse_z) + localx;
+			}
+			
+			localx *= (width - 1);
+			localy *= (height - 1);
 			col = get_texture_color(localx, localy, width, height, GRASS_SIDE);
 			if (col != NULL)
 			{
