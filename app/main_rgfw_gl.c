@@ -94,15 +94,13 @@ Key rgfwKeyToKey(RGFW_key key)
 	case RGFW_keyShiftR:
 		return KeyShift;
 	case RGFW_keyEscape:
-		return KeyEsc;
+		return KeyEscape;
 
 	default:
 		fprintf(stderr, "Unsupported key %d\n", key);
 		abort();
 	}
 }
-
-static bool keyMap[KeyCount];
 
 int main(void)
 {
@@ -118,8 +116,8 @@ int main(void)
 	PaStream* stream;
 
 	err = Pa_OpenDefaultStream(
-	    &stream, 0, game.audioChannels, paInt16, game.audioSampleRate,
-	    game.audioSampleRate / game.fps, NULL, NULL
+	    &stream, 0, game.audio_channels, paInt16, game.audio_sample_rate,
+	    game.audio_sample_rate / game.fps, NULL, NULL
 	);
 
 	if (err != paNoError)
@@ -146,7 +144,7 @@ int main(void)
 	RGFW_setGlobalHints_OpenGL(hints);
 
 	RGFW_window* win = RGFW_createWindow(
-	    "SoftRender", 0, 0, game.displayWidth, game.displayHeight,
+	    "SoftRender", 0, 0, game.display_width, game.display_height,
 	    RGFW_windowOpenGL | RGFW_windowCenter
 	);
 
@@ -192,7 +190,7 @@ int main(void)
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
 	glTexImage2D(
-	    GL_TEXTURE_2D, 0, GL_RGBA8, game.displayWidth, game.displayHeight, 0, GL_RGBA,
+	    GL_TEXTURE_2D, 0, GL_RGBA8, game.display_width, game.display_height, 0, GL_RGBA,
 	    GL_UNSIGNED_BYTE, 0
 	);
 
@@ -218,16 +216,20 @@ int main(void)
 			else if (event.type == RGFW_keyPressed)
 			{
 				Key key = rgfwKeyToKey(event.key.value);
-				keyMap[key] = true;
+				game.key_map[key] = true;
 			}
 			else if (event.type == RGFW_keyReleased)
 			{
 				Key key = rgfwKeyToKey(event.key.value);
-				keyMap[key] = false;
+				game.key_map[key] = false;
 			}
 			else if (event.type == RGFW_mouseButtonPressed)
 			{
-				game_mouse_pressed();
+				game.key_map[MOUSE_BUTTON_LEFT] = true;
+			}
+			else if (event.type == RGFW_mouseButtonReleased)
+			{
+				game.key_map[MOUSE_BUTTON_LEFT] = false;
 			}
 			else if (locked && event.type == RGFW_mouseRawMotion)
 			{
@@ -235,17 +237,10 @@ int main(void)
 			}
 		}
 
-		for (int i = 0; i < KeyCount; i++)
-		{
-			if (keyMap[i])
-			{
-				game_key_down(i);
-			}
-		}
 
 		game_update((float)delta / NANOS_IN_SEC);
 
-		if (*game.lockMouseOnNextFrame)
+		if (*game.lock_mouse_on_next_frame)
 		{
 			if (!locked)
 			{
@@ -278,7 +273,7 @@ int main(void)
 
 		glBindTexture(GL_TEXTURE_2D, tex);
 		glTexSubImage2D(
-		    GL_TEXTURE_2D, 0, 0, 0, game.displayWidth, game.displayHeight, GL_BGRA,
+		    GL_TEXTURE_2D, 0, 0, 0, game.display_width, game.display_height, GL_BGRA,
 		    GL_UNSIGNED_BYTE, game.display
 		);
 

@@ -9,6 +9,7 @@
 #define RGFW_GL_RENDERER
 // #define X11_RENDERER
 
+
 #if defined(RGFW_GL_RENDERER)
 #define RENDERER "rgfw_gl"
 #elif defined(X11_RENDERER)
@@ -71,8 +72,9 @@ bool needs_rebuild(char* input_name, char* output_name)
 	}
 }
 
-void rebuild(char* exe_name)
+void rebuild(int argc, char** argv)
 {
+	char* exe_name = argv[0];
 	char cmd[256];
 
 	if (needs_rebuild(__FILE__, exe_name))
@@ -80,8 +82,15 @@ void rebuild(char* exe_name)
 		snprintf(cmd, sizeof(cmd), "gcc -o %s %s", exe_name, __FILE__);
 		system(cmd);
 		printf("Succesfully rebuilt the build script.\n");
+		
+		int cmd_len = 0;
+		cmd_len += snprintf(cmd, sizeof(cmd), "%s ", exe_name);
+		for (int i = 1; i < argc; i++)
+		{
+			cmd_len += snprintf(cmd + cmd_len, sizeof(cmd), "%s ", argv[i]);
+		}
 		printf("Running the new build script artifact.\n");
-		system(exe_name);
+		system(cmd);
 		exit(EXIT_SUCCESS);
 	}
 	else
@@ -103,16 +112,51 @@ void build_tools()
 	);
 }
 
-#define CMD_SIZE 2048
+#define CMD_SIZE 4096
+
+int add_dir_to_cmd(char* cmd, int cmd_len, char* dir_name)
+{
+	DIR* src;
+	struct dirent* ent;
+	if ((src = opendir(dir_name)) != NULL)
+	{
+		while ((ent = readdir(src)) != NULL)
+		{
+			char* name = ent->d_name;
+			size_t size = strlen(name);
+			if (size > 2 && name[size - 2] == '.' && name[size - 1] == 'c')
+			{
+				cmd_len += snprintf(cmd + cmd_len, CMD_SIZE, " src/%s", name);
+				if (cmd_len > CMD_SIZE)
+				{
+					fprintf(stderr, "Size reserved for command not enough. Can not build.");
+					exit(EXIT_FAILURE);
+				}
+			}
+		}
+	}
+	else
+	{
+		fprintf(stderr, "Can't open 'src'.");
+		exit(EXIT_FAILURE);
+	}
+	return cmd_len;
+}
 
 int main(int argc, char** argv)
 {
-	if (argc != 1)
-	{
-		fprintf(stderr, "'%s' takes no arguments but received %d.", argv[0], argc);
-		abort();
+	rebuild(argc, argv);
+	
+	bool release = false;
+	if (argc == 2 && (strcmp(argv[1], "--release") == 0)){
+		release = true;
+		printf("Making a release build.\n");
 	}
-	rebuild(argv[0]);
+	if (argc > 2 || (argc > 1 && !release))
+	{
+		fprintf(stderr, "'%s' takes as its only argument optionally the '--release' flag.\n", argv[0]);
+		exit(EXIT_FAILURE);
+	}
 
 	system("mkdir -p out");
 	system("rm -rf out/assets");
@@ -121,55 +165,69 @@ int main(int argc, char** argv)
 	build_tools();
 
 	char command[CMD_SIZE];
-	char* cflags = "-Wall -Wextra -std=c23 -pedantic -g";
-	char* all_optim = "-O3 -flto";
+	int cmd_len;
+	char* cflags = "-Wall -Wextra -std=c23 -pedantic";
+	char* all_optim;
+	if (release)
+	{
+	    all_optim = "-O3 "
+	    "-ffast-math " // Sometimes leads to weird issues
+	    "-flto=full "
+	    "-march=native "
+	    "-ffunction-sections "
+	    "-fdata-sections "
+	    "-fvisibility=hidden "
+	    "-fno-semantic-interposition "
+	    "-fstrict-aliasing "
+	    "-fomit-frame-pointer "
+	    "-fmerge-all-constants "
+	    "-fvectorize "
+	    "-fslp-vectorize "
+	    "-fno-unwind-tables "
+	    "-fno-asynchronous-unwind-tables "
+	    "-fno-stack-protector "
+	    "-DNDEBUG "
+	    "-Wl,-dead_strip "
+	    "-Wl,-x";
+	} else
+	{
+		all_optim = "-O3 "
+		"-ffast-math ";
+	}
 
 	// Game logic
 
-	char* gameSources[256];
-	int cmd_len = 0;
-	DIR* src;
-	struct dirent* ent;
+	cmd_len = 0;
+
 	cmd_len += snprintf(
 	    command, sizeof(command),
-	    "clang -shared -o out/libgame.so %s -include src/prelude.h -Isrc -Iout/assets %s",
+	    "clang -shared -o out/libgame.so -include src/prelude.h -Isrc -Iout/assets %s %s",
 	    all_optim,
 	    cflags
 	);
-	if ((src = opendir("src")) != NULL)
-	{
-		while ((ent = readdir(src)) != NULL)
-		{
-			char* name = ent->d_name;
-			size_t size = strlen(name);
-			if (size > 2 && name[size - 2] == '.' && name[size - 1] == 'c')
-			{
-				cmd_len += snprintf(command + cmd_len, sizeof(command), " src/%s", name);
-				if (cmd_len > CMD_SIZE)
-				{
-					fprintf(stderr, "Size reserved for command not enough. Can not build.");
-					return EXIT_FAILURE;
-				}
-			}
-		}
-	}
-	else
-	{
-		fprintf(stderr, "Can't open 'src'.");
-		return EXIT_FAILURE;
-	}
+	cmd_len = add_dir_to_cmd(command, cmd_len, "src");
 	mysystem(command);
 
 	// Renderer
 
+	cmd_len = 0;
+
 	char* appSource = "app/main_" RENDERER ".c";
-	char* appBinary = "out/app";
+	char* appBinary;
+	if (release)
+	{
+		appBinary = "out/app-release";
+	} else
+	{
+		appBinary = "out/app";
+	}
 	char* appBuildOptions = NULL;
 
 #if defined(__APPLE__)
 
 #if defined(RGFW_GL_RENDERER)
-	appBuildOptions = "-Ilib -framework OpenGL -framework Cocoa";
+	appBuildOptions = "-Ilib -Llib -lportaudio "
+		"-framework OpenGL -framework Cocoa -framework CoreAudio -framework AudioUnit -framework AudioToolbox";
 #elif defined(X11_RENDERER)
 	appBuildOptions = "-I/opt/X11/include -L/opt/X11/lib -lX11";
 #else
@@ -184,13 +242,34 @@ int main(int argc, char** argv)
 
 	if (needs_rebuild(appSource, appBinary))
 	{
-		snprintf(
-		    command, sizeof(command),
-		    "clang -o %s %s -O3 %s -Lout -Llib -lportaudio -framework CoreAudio "
-		    "-framework AudioUnit -framework AudioToolbox "
-		    "-lgame %s",
-		    appBinary, appSource, appBuildOptions, cflags
-		);
+		cmd_len = snprintf(
+	        command,
+	        sizeof(command),
+	        "clang -o %s %s %s %s %s",
+	        appBinary,
+	        appSource,
+	        appBuildOptions,
+	        cflags,
+	        all_optim
+	    );
+
+		if (release)
+		{
+		    cmd_len = add_dir_to_cmd(command, cmd_len, "src");
+		    cmd_len += snprintf(
+		        command + cmd_len,
+		        sizeof(command) - cmd_len,
+		        " -Iout/assets -Isrc"
+		    );
+		} else
+		{
+		    cmd_len += snprintf(
+		        command + cmd_len,
+		        sizeof(command) - cmd_len,
+		        " -Lout -lgame"
+		    );
+		}
+
 		mysystem(command);
 	}
 

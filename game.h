@@ -15,17 +15,20 @@ typedef struct
 {
 	u32 fps;
 
-	bool* lockMouseOnNextFrame;
+	bool* lock_mouse_on_next_frame;
 	
 	Color* display;
-	u32 displayHeight;
-	u32 displayWidth;
+	u32 display_height;
+	u32 display_width;
+
+	bool* key_map;
 
 	int16_t* audio;
-	u32 audioSampleRate;
-	u32 audioChannels;
+	u32 audio_sample_rate;
+	u32 audio_channels;
 } Game;
 
+#define KEY_COUNT (MOUSE_BUTTON_LEFT + 1)
 typedef enum
 {
 		KeyA,
@@ -59,16 +62,13 @@ typedef enum
 		KeyEnter,
 		KeyTab,
 		KeyShift,
-		KeyEsc,
+		KeyEscape,
 
-		KeyCount,
+		MOUSE_BUTTON_LEFT
 } Key;
 
 Game game_init(void);
 void game_update(float dt);
-void game_key_up(Key key);
-void game_key_down(Key key);
 void game_mouse_moved(i32 deltaX, i32 deltaY);
-void game_mouse_pressed(void);
 
 #endif

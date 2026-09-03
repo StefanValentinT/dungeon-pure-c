@@ -189,7 +189,6 @@ void draw_triangle(
 			double inverse_z = 1.0 / (alpha / az + beta / bz + gamma / cz);
 			u8 localx = (alpha * au / az + beta * bu / bz + gamma * cu / cz) * inverse_z;
 			u8 localy = (alpha * av / az + beta * bv / bz + gamma * cv / cz) * inverse_z;
-			printf("%d %d | ", localx, localy);			
 			col = get_texture_color(localx, localy, GRASS_SIDE);
 			if (col != NULL)
 			{
@@ -210,8 +209,8 @@ void draw_fps(double fps)
 	else
 		fps_color = COL(0xff, 0x00, 0x00);
 
-	char msg[32];
-	snprintf(msg, sizeof(msg), "FPS: %.1f", fps);
+	char msg[10];
+	snprintf(msg, sizeof(msg), "FPS: %04.0f", fps);
 	draw_text(make_vec2(10, 10), msg, sizeof(msg), fps_color, false);
 }
 

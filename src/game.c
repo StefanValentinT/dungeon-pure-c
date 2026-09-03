@@ -21,18 +21,21 @@ static_assert(AUDIO_SAMPLE_RATE % FPS == 0, "Audio sample rate must be divisible
 
 #define BACKGROUND COL(0x16, 0x1B, 0x36)
 
-#define NEAR_PLANE 10
+#define NEAR_PLANE 1.0
 
+static bool key_map[KEY_COUNT];
 
 static i16 audio[AUDIO_CAPACITY];
-static bool lockMouseOnNextFrame = false;
+static bool lock_mouse = false;
 
 #define CAMERA_SPEED 200.0
-#define CAMERA_SENSITIVITY 0.002
+#define CAMERA_SENSITIVITY 0.001
 
 static struct
 {
 	vec3 pos;
+	double yaw;
+	double pitch;
 } cam;
 
 vec3 camera_movement;
@@ -54,15 +57,17 @@ Game game_init()
 	return (Game){
 	    .fps = FPS,
 
-	    .lockMouseOnNextFrame = &lockMouseOnNextFrame,
+	    .lock_mouse_on_next_frame = &lock_mouse,
 
 	    .display = display,
-	    .displayHeight = DISPLAY_HEIGHT,
-	    .displayWidth = DISPLAY_WIDTH,
+	    .display_height = DISPLAY_HEIGHT,
+	    .display_width = DISPLAY_WIDTH,
+
+	    .key_map = key_map,
 
 	    .audio = audio,
-	    .audioSampleRate = AUDIO_SAMPLE_RATE,
-	    .audioChannels = AUDIO_CHANNELS,
+	    .audio_sample_rate = AUDIO_SAMPLE_RATE,
+	    .audio_channels = AUDIO_CHANNELS,
 	};
 }
 
@@ -107,10 +112,8 @@ typedef enum
 
 #define ORIGIN (vec3){.x = 0, .y = 0, .z = 0}
 
-vec3 rotate(vec3 pos, vec3 around, double angle, Axis axis)
+vec3 rotate(vec3 pos, vec3 around, double angle_radians, Axis axis)
 {
-	double radians = (angle / 180.0) * M_PI;
-
 	vec3 xAxis = make_vec3(1, 0, 0);
 	vec3 yAxis = make_vec3(0, 1, 0);
 	vec3 zAxis = make_vec3(0, 0, 1);
@@ -121,22 +124,22 @@ vec3 rotate(vec3 pos, vec3 around, double angle, Axis axis)
 
 	if (axis == Z_AXIS)
 	{
-		xAxis.x = cos(radians);
-		xAxis.y = sin(radians);
-		yAxis.x = sin(radians + M_PI);
-		yAxis.y = cos(radians);
+		xAxis.x = cos(angle_radians);
+		xAxis.y = sin(angle_radians);
+		yAxis.x = sin(angle_radians + M_PI);
+		yAxis.y = cos(angle_radians);
 	} else if (axis == Y_AXIS)
 	{
-		xAxis.x = cos(radians);
-		xAxis.z = -sin(radians);
-		zAxis.x = sin(radians);
-		zAxis.z = cos(radians);
+		xAxis.x = cos(angle_radians);
+		xAxis.z = -sin(angle_radians);
+		zAxis.x = sin(angle_radians);
+		zAxis.z = cos(angle_radians);
 	} else if (axis == X_AXIS)
 	{
-		yAxis.y = cos(radians);
-		yAxis.z = -sin(radians);
-		zAxis.y = sin(radians);
-		zAxis.z = cos(radians);
+		yAxis.y = cos(angle_radians);
+		yAxis.z = -sin(angle_radians);
+		zAxis.y = sin(angle_radians);
+		zAxis.z = cos(angle_radians);
 	}
 
 	vec3 old = pos;
@@ -204,6 +207,15 @@ void renderer_push_triangle(
     u8 bu, u8 bv,
     u8 cu, u8 cv
 ){
+	a = rotate(a, cam.pos, -cam.yaw, Y_AXIS);
+	a = rotate(a, cam.pos, -cam.pitch, X_AXIS);
+	
+	b = rotate(b, cam.pos, -cam.yaw, Y_AXIS);
+	b = rotate(b, cam.pos, -cam.pitch, X_AXIS);
+	
+	c = rotate(c, cam.pos, -cam.yaw, Y_AXIS);
+	c = rotate(c, cam.pos, -cam.pitch, X_AXIS);
+	
 	a = vec3_sub(a, cam.pos);
 	b = vec3_sub(b, cam.pos);
 	c = vec3_sub(c, cam.pos);
@@ -319,31 +331,31 @@ void draw()
 {
 	renderer_flush();
 
-	vec3 a = rotate(make_vec3( 100, -100, 300), ORIGIN, 30.0f, Y_AXIS);
-	vec3 b = rotate(make_vec3( 100,  100, 300), ORIGIN, 30.0f, Y_AXIS);
-	vec3 c = rotate(make_vec3(-100,  100, 300), ORIGIN, 30.0f, Y_AXIS);
-	vec3 d = rotate(make_vec3(-100, -100, 300), ORIGIN, 30.0f, Y_AXIS);
+	vec3 a = make_vec3( 100, -100, 300);
+	vec3 b = make_vec3( 100,  100, 300);
+	vec3 c = make_vec3(-100,  100, 300);
+	vec3 d = make_vec3(-100, -100, 300);
 	
-	vec3 a2 = rotate(make_vec3( 100, -100, 500), ORIGIN, 30.0f, Y_AXIS);
-	vec3 b2 = rotate(make_vec3( 100,  100, 500), ORIGIN, 30.0f, Y_AXIS);
-	vec3 c2 = rotate(make_vec3(-100,  100, 500), ORIGIN, 30.0f, Y_AXIS);
-	vec3 d2 = rotate(make_vec3(-100, -100, 500), ORIGIN, 30.0f, Y_AXIS);
+	vec3 a2 = make_vec3( 100, -100, 500);
+	vec3 b2 = make_vec3( 100,  100, 500);
+	vec3 c2 = make_vec3(-100,  100, 500);
+	vec3 d2 = make_vec3(-100, -100, 500);
 
 	// front
 	renderer_push_triangle(a, b, c, 16, 16, 16, 0, 0, 0);
 	renderer_push_triangle(a, c, d, 16, 16, 0, 0, 0, 16);
 
 	// right
-	renderer_push_triangle(a, a2, b2, 16, 16, 16, 0, 0, 0);
-	renderer_push_triangle(a, b2, b, 16, 16, 0, 0, 0, 16);
+	renderer_push_triangle(a, a2, b2, 0, 16, 16, 16, 16, 0);
+	renderer_push_triangle(a, b2, b, 0, 16, 16, 0, 0, 0);
 
 	// back
-	renderer_push_triangle(a2, c2, b2, 16, 16, 0, 0, 16, 0);
-	renderer_push_triangle(a2, d2, c2, 16, 16, 0, 16, 0, 0);
+	renderer_push_triangle(a2, c2, b2, 0, 16, 16, 0, 0, 0);
+	renderer_push_triangle(a2, d2, c2, 0, 16, 16, 16, 16, 0);
 
 	// left
-	renderer_push_triangle(d, c, c2, 16, 16, 0, 0, 0, 0);
-	renderer_push_triangle(d, c2, d2, 16, 16, 0, 0, 16, 16);
+	renderer_push_triangle(d, c, c2, 16, 16, 16, 0, 0, 0);
+	renderer_push_triangle(d, c2, d2, 16, 16, 0, 0, 0, 16);
 
 	// top
 	renderer_push_triangle(b, b2, c2, 16, 16, 16, 0, 0, 0);
@@ -354,19 +366,72 @@ void draw()
 	renderer_push_triangle(a, d, d2, 16, 16, 0, 16, 0, 0);
 
 	renderer_render();
+
+	vec2 center = make_vec2(DISPLAY_WIDTH/2, DISPLAY_HEIGHT/2);
+	draw_line(make_vec2(center.x - 10, center.y), make_vec2(center.x + 10, center.y), WHITE);
+	draw_line(make_vec2(center.x, center.y - 10), make_vec2(center.x, center.y + 10), WHITE);
 }
 
-int angle = 0;
+void update_keys()
+{
+	if (key_map[KeyEscape])
+	{
+		lock_mouse = false;
+	}
+	if (key_map[MOUSE_BUTTON_LEFT])
+	{
+		lock_mouse = true;
+	}
+	if (key_map[KeyW])
+	{
+		camera_movement.z = 1;
+	}
+	if (key_map[KeyS])
+	{
+		camera_movement.z = -1;
+	}
+	if (key_map[KeyD])
+	{
+		camera_movement.x = 1;
+	}
+	if (key_map[KeyA])
+	{
+		camera_movement.x = -1;
+	}
+	if (key_map[KeySpace])
+	{
+		camera_movement.y = 1;
+	}
+	if (key_map[KeyShift])
+	{
+		camera_movement.y = -1;
+	}
+}
 
 void game_update(float dt)
 {
 	clear_screen(BACKGROUND);
-
-	angle++;
+	update_keys();
 
 	const double speed = CAMERA_SPEED * dt;
-	cam.pos.x += camera_movement.x * speed;
-	cam.pos.z += camera_movement.z * speed;
+	// double yaw_rad = cam.yaw * M_PI / 180.0;
+
+	vec3 forward = make_vec3(
+	    sin(cam.yaw),
+	    0,
+	    cos(cam.yaw)
+	);
+
+	vec3 right = make_vec3(
+	    cos(cam.yaw),
+	    0,
+	    -sin(cam.yaw)
+	);
+
+	cam.pos.x += forward.x * camera_movement.z * speed;
+	cam.pos.z += forward.z * camera_movement.z * speed;
+	cam.pos.x += right.x * camera_movement.x * speed;
+	cam.pos.z += right.z * camera_movement.x * speed;
 	cam.pos.y += camera_movement.y * speed;
 
 	camera_movement.x = 0;
@@ -380,46 +445,19 @@ void game_update(float dt)
 	draw_fps(fps);
 }
 
-void game_key_up(Key key)
-{
-	// TODO("KEY UP");
-}
-
-void game_key_down(Key key)
-{
-	switch (key)
-	{
-	case KeyEsc:
-		lockMouseOnNextFrame = false;
-		break;
-	case KeyW:
-		camera_movement.z = 1;
-		break;
-	case KeyS:
-		camera_movement.z = -1;
-		break;
-	case KeyD:
-		camera_movement.x = 1;
-		break;
-	case KeyA:
-		camera_movement.x = -1;
-		break;
-	case KeySpace:
-		camera_movement.y = 1;
-		break;
-	case KeyShift:
-		camera_movement.y = -1;
-		break;
-	default:
-		break;
-	}
-}
+#define MAX_PITCH (M_PI / 2.0)
 
 void game_mouse_moved(int dx, int dy)
 {
+	cam.yaw -= dx * CAMERA_SENSITIVITY;
+	cam.pitch -= dy * CAMERA_SENSITIVITY;
+
+	if (cam.pitch > MAX_PITCH)
+	{
+		cam.pitch = MAX_PITCH;
+	} else if (cam.pitch < -MAX_PITCH)
+	{
+		cam.pitch = -MAX_PITCH;
+	}
 }
 
-void game_mouse_pressed(void)
-{
-	// lockMouseOnNextFrame = true;
-}
