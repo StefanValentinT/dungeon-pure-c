@@ -1,6 +1,4 @@
 .DS_Store
-/res/*
-!/res/.gitkeep
 /lib/*
 !/lib/.gitkeep
 /build-src/third-party
