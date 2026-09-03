@@ -8,7 +8,7 @@ typedef enum
 	GRASS_SIDE,
 } Texture;
 
-const Color* get_texture_color(u32 x, u32 y, u32 destWidth, u32 destHeight, Texture tex);
+const Color* get_texture_color(u8 x, u8 y, Texture tex);
 
 typedef enum
 {
@@ -34,11 +34,11 @@ void set_font(Font font);
 
 #include "texture_grass_side.h"
 
-const Color* get_texture_color(u32 x, u32 y, u32 destWidth, u32 destHeight, Texture tex)
+#include "display.c"
+
+const Color* get_texture_color(u8 x, u8 y, Texture tex)
 {
-	u32 tex_locy = y * GRASS_SIDE_HEIGHT / destHeight;
-	u32 tex_locx = x * GRASS_SIDE_WIDTH / destWidth;
-	u32 index = tex_locy * GRASS_SIDE_WIDTH + tex_locx;
+	u32 index = y * GRASS_SIDE_WIDTH + x;
 	if (GRASS_SIDE_DATA_MASK[index] == 0)
 	{
 		return NULL;

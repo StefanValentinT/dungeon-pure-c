@@ -56,7 +56,7 @@ int main(int argc, char** argv)
 			r = data[index];
 			g = data[index + 1];
 			b = data[index + 2];
-			fprintf(out, " COL(0x%x, 0x%x, 0x%x),", r, g, b);
+			fprintf(out, " {.r = 0x%x, .g = 0x%x, .b = 0x%x},", r, g, b);
 		}
 		fprintf(out, "\n");
 	}

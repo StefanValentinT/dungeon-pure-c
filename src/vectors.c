@@ -7,12 +7,13 @@ typedef struct
 } vec3;
 
 vec3 make_vec3(double x, double y, double z);
+vec3 vec3_sub(vec3 a, vec3 b);
 void print_vec3(vec3 vec);
 
 #endif
 #if __INCLUDE_LEVEL__ == 0
 
-#include <math.h>
+// #include <math.h>
 #include <stdio.h>
 
 vec3 make_vec3(double x, double y, double z)
@@ -25,6 +26,12 @@ void print_vec3(vec3 vec)
 	printf("Vec3 {x: %f, y: %f, z. %f}", vec.x, vec.y, vec.z);
 }
 
+vec3 vec3_sub(vec3 a, vec3 b)
+{
+	return make_vec3(a.x - b.x, a.y - b.y, a.z - b.z);
+}
+
+/*
 static double vec3_dot(vec3 a, vec3 b)
 {
 	return a.x * b.x + a.y * b.y + a.z * b.z;
@@ -38,10 +45,6 @@ static vec3 vec3_cross(vec3 a, vec3 b)
 static vec3 vec3_add(vec3 a, vec3 b)
 {
 	return make_vec3(a.x + b.x, a.y + b.y, a.z + b.z);
-}
-static vec3 vec3_sub(vec3 a, vec3 b)
-{
-	return make_vec3(a.x - b.x, a.y - b.y, a.z - b.z);
 }
 
 static vec3 vec3_scale(vec3 v, double s)
@@ -59,4 +62,6 @@ static vec3 vec3_normalize(vec3 v)
 
 	return vec3_scale(v, 1.0 / length);
 }
+*/
+
 #endif

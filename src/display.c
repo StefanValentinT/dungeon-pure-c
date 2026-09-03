@@ -11,17 +11,21 @@
 #define BLACK COL(0x00, 0x00, 0x00)
 
 #define YELLOW COL(0xFF, 0xFF, 0x00)
+#define MAGENTA COL(0xFF, 0x00, 0xFF)
 
 #define DISPLAY_WIDTH 800
 #define DISPLAY_HEIGHT 600
-#define DISPLAY_LEN (DISPLAY_WIDTH * DISPLAY_HEIGHT)
+#define DISPLAY_ASPECT ((float)DISPLAY_HEIGHT / DISPLAY_WIDTH)
+
+#define FAR_PLANE 5000
 
 typedef struct
 {
-	u32 x, y;
+	i32 x, y;
 } vec2;
 
-extern Color display[DISPLAY_LEN];
+extern Color display[DISPLAY_WIDTH * DISPLAY_HEIGHT];
+extern u32 depth_buffer[DISPLAY_WIDTH * DISPLAY_HEIGHT];
 
 vec2 make_vec2(u32 x, u32 y);
 void print_vec2(vec2 vec);
@@ -33,7 +37,11 @@ void put_checked(u32 x, u32 y, Color c);
 void draw_point(vec2 point, Color c);
 void draw_line(vec2 p1, vec2 p2, Color color);
 void draw_triangle(
-    vec2 a, vec2 b, vec2 c, double za, double zb, double zc, Color color, bool uv_flipped
+    vec2 a, vec2 b, vec2 c,
+    double az, double bz, double cz,
+    u8 au, u8 av,
+    u8 bu, u8 bv,
+    u8 cu, u8 cv
 );
 void draw_fps(double fps);
 void draw_text(vec2 pos, const char* message, size msg_len, Color color, bool monochrome);
@@ -42,9 +50,11 @@ void draw_text(vec2 pos, const char* message, size msg_len, Color color, bool mo
 #if __INCLUDE_LEVEL__ == 0
 
 #include "resources.c"
+#include <inttypes.h>
 #include <stdio.h>
 
 Color display[DISPLAY_WIDTH * DISPLAY_HEIGHT];
+u32 depth_buffer[DISPLAY_WIDTH * DISPLAY_HEIGHT];
 
 vec2 make_vec2(u32 x, u32 y)
 {
@@ -56,10 +66,13 @@ void print_vec2(vec2 vec)
 	printf("Vec2 {x: %d, y: %d}", vec.x, vec.y);
 }
 
+#define FAR_Z UINT32_MAX
+
 void clear_screen(Color color)
 {
-	for (size i = 0; i < DISPLAY_LEN; i++)
+	for (size i = 0; i < (DISPLAY_WIDTH * DISPLAY_HEIGHT); i++)
 	{
+		depth_buffer[i]	= FAR_Z;
 		display[i] = color;
 	}
 }
@@ -136,13 +149,17 @@ double signed_triangle_area(int ax, int ay, int bx, int by, int cx, int cy)
 }
 
 void draw_triangle(
-    vec2 a, vec2 b, vec2 c, double za, double zb, double zc, Color color, bool uv_flipped
+    vec2 a, vec2 b, vec2 c,
+    double az, double bz, double cz,
+    u8 au, u8 av,
+    u8 bu, u8 bv,
+    u8 cu, u8 cv
 )
 {
-	int bbminx = min(min(a.x, b.x), c.x);
-	int bbminy = min(min(a.y, b.y), c.y);
-	int bbmaxx = max(max(a.x, b.x), c.x);
-	int bbmaxy = max(max(a.y, b.y), c.y);
+	int bbminx = max(0, min(min(a.x, b.x), c.x));
+	int bbminy = max(0, min(min(a.y, b.y), c.y));
+	int bbmaxx = min(DISPLAY_WIDTH, max(max(a.x, b.x), c.x));
+	int bbmaxy = min(DISPLAY_HEIGHT, max(max(a.y, b.y), c.y));
 
 	u32 width = bbmaxx - bbminx;
 	u32 height = bbmaxy - bbminy;
@@ -159,29 +176,21 @@ void draw_triangle(
 
 			if (alpha < 0 || beta < 0 || gamma < 0)
 				continue;
+			double z = alpha * az + beta * bz + gamma * cz;
+			if (z > FAR_PLANE){
+				continue;
+			}
+			else if (z > depth_buffer[y * DISPLAY_WIDTH + x])
+			{
+				continue;
+			}
+			depth_buffer[y * DISPLAY_WIDTH + x] = z;
 
-			double inverse_z = alpha / za + beta / zb + gamma / zc;
-			double localx, localy;
-			if (!uv_flipped)
-			{
-				// a -> (1, 1)
-				// b -> (1, 0)
-				// c -> (0, 0)
-				localy = (alpha / za) / inverse_z;
-				localx = (localy) + ((beta / zb) / inverse_z);
-			}
-			else
-			{
-				// a -> (0, 0)
-				// b -> (0, 1)
-				// c -> (1, 1)
-				localx = gamma / zc / inverse_z;
-				localy = (beta / zb / inverse_z) + localx;
-			}
-			
-			localx *= (width - 1);
-			localy *= (height - 1);
-			col = get_texture_color(localx, localy, width, height, GRASS_SIDE);
+			double inverse_z = 1.0 / (alpha / az + beta / bz + gamma / cz);
+			u8 localx = (alpha * au / az + beta * bu / bz + gamma * cu / cz) * inverse_z;
+			u8 localy = (alpha * av / az + beta * bv / bz + gamma * cv / cz) * inverse_z;
+			printf("%d %d | ", localx, localy);			
+			col = get_texture_color(localx, localy, GRASS_SIDE);
 			if (col != NULL)
 			{
 				put(x, y, *col);
@@ -214,7 +223,7 @@ void draw_text(vec2 pos, const char* message, size msg_len, Color color, bool mo
 
 	int threshold = monochrome ? 128 : 0;
 
-	for (int i = 0; i < msg_len; i++)
+	for (size i = 0; i < msg_len; i++)
 	{
 		if (message[i] == '\0')
 			return;

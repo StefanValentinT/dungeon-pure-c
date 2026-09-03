@@ -21,7 +21,8 @@ static_assert(AUDIO_SAMPLE_RATE % FPS == 0, "Audio sample rate must be divisible
 
 #define BACKGROUND COL(0x16, 0x1B, 0x36)
 
-#define NEAR_PLANE 0.1
+#define NEAR_PLANE 10
+
 
 static i16 audio[AUDIO_CAPACITY];
 static bool lockMouseOnNextFrame = false;
@@ -86,10 +87,16 @@ void audio_update()
 	}
 }
 
-size vec_to_pos(vec2 vec)
-{
-	return vec.y * DISPLAY_WIDTH + vec.x;
-}
+typedef struct {
+	vec3 pos;
+	u8 u, v;
+} Vertex;
+
+struct {
+	Vertex* vertices;
+	size vertex_count;
+	size capacity;
+} renderer = {NULL, 0, 0};
 
 typedef enum
 {
@@ -144,51 +151,209 @@ vec3 rotate(vec3 pos, vec3 around, double angle, Axis axis)
 	return pos;
 }
 
-bool projection(vec3 v, vec2* out, double* out_z)
+void projection(vec3 v, vec2* out, double* out_z)
 {
-	const double x = (double)v.x - cam.pos.x;
-	const double y = (double)v.y - cam.pos.y;
-	const double z = (double)v.z - cam.pos.z;
+    v.x = v.x / v.z;
+    v.y = v.y / v.z;
 
-	if (z <= NEAR_PLANE)
-		return false;
+    v.x = (v.x + 1.0) * 0.5 * DISPLAY_WIDTH;
+    v.y = (1.0 - v.y) * 0.5 * DISPLAY_HEIGHT;
 
-	const double x_projected = x / z;
-	const double y_projected = y / z;
+    *out = make_vec2((i32)v.x, (i32)v.y);
+    *out_z = v.z;
+}
 
-	const double sx = x_projected * DISPLAY_HEIGHT * 0.5 + DISPLAY_WIDTH * 0.5;
-	const double sy = -y_projected * DISPLAY_HEIGHT * 0.5 + DISPLAY_HEIGHT * 0.5;
+void renderer_flush(){
+	renderer.vertex_count = 0;
+}
 
-	if (sx < 0.0 || sx >= DISPLAY_WIDTH || sy < 0.0 || sy >= DISPLAY_HEIGHT)
-		return false;
+void renderer_push_vertex(vec3 vec, u8 u, u8 v){
+	if (renderer.capacity < renderer.vertex_count + 1)
+	{
+		u32 new_cap = (renderer.capacity == 0) ? 128 : renderer.capacity * 2;
+		void* temp = realloc(renderer.vertices, new_cap * sizeof(Vertex));
+		if (temp == NULL){
+			fprintf(stderr, "Failed to allocate memory for renderer.\n Aborting.\n");
+			exit(EXIT_FAILURE);
+		}
+		renderer.vertices = (Vertex*) temp;
+		renderer.capacity = new_cap;
+	}
+	renderer.vertices[renderer.vertex_count] = (Vertex){vec, u, v};
+	renderer.vertex_count++;
+}
 
-	*out = make_vec2((u32)sx, (u32)sy);
-	*out_z = z;
+vec3 clip_line(vec3 a, vec3 b, u8 au, u8 av, u8 bu, u8 bv, u8* outu, u8* outv, double z_plane){
+	double t = (z_plane - a.z) / (b.z - a.z);
+	
+	vec3 point;
+	point.x = a.x + (b.x - a.x) * t;
+	point.y = a.y + (b.y - a.y) * t;
+	point.z = z_plane;
 
-	return true;
+	*outu = (u8)(au + (bu - au) * t);
+	*outv = (u8)(av + (bv - av) * t);
+
+	return point;	
+}
+
+
+void renderer_push_triangle(
+    vec3 a, vec3 b, vec3 c,
+    u8 au, u8 av,
+    u8 bu, u8 bv,
+    u8 cu, u8 cv
+){
+	a = vec3_sub(a, cam.pos);
+	b = vec3_sub(b, cam.pos);
+	c = vec3_sub(c, cam.pos);
+	a.x *= DISPLAY_ASPECT;
+	b.x *= DISPLAY_ASPECT;
+	c.x *= DISPLAY_ASPECT;
+	
+	vec3 clipped[3] = {0};
+	u8 clipped_u[3] = {0}, clipped_v[3] = {0};
+	vec3 not_clipped[3] = {0};
+	u8 not_clipped_u[3] = {0}, not_clipped_v[3] = {0};
+	int clipped_count = 0;
+	int unclipped_count = 0;
+
+	if (a.z < NEAR_PLANE) {
+		clipped[clipped_count] = a;
+		clipped_u[clipped_count] = au;
+		clipped_v[clipped_count] = av;
+		clipped_count++;
+	} else {
+		not_clipped[unclipped_count] = a;
+		not_clipped_u[unclipped_count] = au;
+		not_clipped_v[unclipped_count] = av;
+		unclipped_count++;
+	}
+	if (b.z < NEAR_PLANE) {
+		clipped[clipped_count] = b;
+		clipped_u[clipped_count] = bu;
+		clipped_v[clipped_count] = bv;
+		clipped_count++;
+	} else {
+		not_clipped[unclipped_count] = b;
+		not_clipped_u[unclipped_count] = bu;
+		not_clipped_v[unclipped_count] = bv;
+		unclipped_count++;
+	}
+	if (c.z < NEAR_PLANE) {
+		clipped[clipped_count] = c;
+		clipped_u[clipped_count] = cu;
+		clipped_v[clipped_count] = cv;
+		clipped_count++;
+	} else {
+		not_clipped[unclipped_count] = c;
+		not_clipped_u[unclipped_count] = cu;
+		not_clipped_v[unclipped_count] = cv;
+		unclipped_count++;
+	}
+
+	vec3 p1, p2;
+	u8 p1u, p1v, p2u, p2v;
+	switch (clipped_count)
+	{
+	case 0:
+		renderer_push_vertex(a, au, av);
+		renderer_push_vertex(b, bu, bv);
+		renderer_push_vertex(c, cu, cv);
+		break;
+
+	case 1:
+		p1 = clip_line(clipped[0], not_clipped[0],
+		               clipped_u[0], clipped_v[0],
+		               not_clipped_u[0], not_clipped_v[0],
+		               &p1u, &p1v, NEAR_PLANE);		
+		p2 = clip_line(clipped[0], not_clipped[1],
+		               clipped_u[0], clipped_v[0],
+		               not_clipped_u[1], not_clipped_v[1],
+		               &p2u, &p2v, NEAR_PLANE);
+
+		renderer_push_vertex(not_clipped[0], not_clipped_u[0], not_clipped_v[0]);
+		renderer_push_vertex(p1, p1u, p1v);
+		renderer_push_vertex(p2, p2u, p2v);
+		
+		renderer_push_vertex(not_clipped[0], not_clipped_u[0], not_clipped_v[0]);
+		renderer_push_vertex(not_clipped[1], not_clipped_u[1], not_clipped_v[1]);
+		renderer_push_vertex(p2, p2u, p2v);
+		break;
+		
+	case 2:
+		p1 = clip_line(clipped[0], not_clipped[0],		
+		               clipped_u[0], clipped_v[0],
+		               not_clipped_u[0], not_clipped_v[0],
+		               &p1u, &p1v, NEAR_PLANE);		
+		p2 = clip_line(clipped[1], not_clipped[0],
+		               clipped_u[1], clipped_v[1],
+		               not_clipped_u[0], not_clipped_v[0],
+		               &p2u, &p2v, NEAR_PLANE);		
+
+		renderer_push_vertex(p1, p1u, p1v);
+		renderer_push_vertex(p2, p2u, p2v);
+		renderer_push_vertex(not_clipped[0], not_clipped_u[0], not_clipped_v[0]);
+	}
+}
+
+void renderer_render(){
+	for (size i = 0; (i + 2) < renderer.vertex_count; i += 3){
+		Vertex a = renderer.vertices[i];
+		Vertex b = renderer.vertices[i+1];
+		Vertex c = renderer.vertices[i+2];
+
+		vec2 screenA, screenB, screenC;
+		double az, bz, cz;
+		projection(a.pos, &screenA, &az);
+		projection(b.pos, &screenB, &bz);
+		projection(c.pos, &screenC, &cz);
+
+		draw_triangle(screenA, screenB, screenC,
+		              az, bz, cz,
+		              a.u, a.v, b.u, b.v, c.u, c.v);
+	}
 }
 
 void draw()
 {
-	vec3 a = rotate(make_vec3(100, -100, 300), ORIGIN, 30.0f, Y_AXIS);
-	vec3 b = rotate(make_vec3(100,  100, 300), ORIGIN, 30.0f, Y_AXIS);
-	vec3 c = rotate(make_vec3(-100, 100, 300), ORIGIN, 30.0f, Y_AXIS);
+	renderer_flush();
+
+	vec3 a = rotate(make_vec3( 100, -100, 300), ORIGIN, 30.0f, Y_AXIS);
+	vec3 b = rotate(make_vec3( 100,  100, 300), ORIGIN, 30.0f, Y_AXIS);
+	vec3 c = rotate(make_vec3(-100,  100, 300), ORIGIN, 30.0f, Y_AXIS);
 	vec3 d = rotate(make_vec3(-100, -100, 300), ORIGIN, 30.0f, Y_AXIS);
+	
+	vec3 a2 = rotate(make_vec3( 100, -100, 500), ORIGIN, 30.0f, Y_AXIS);
+	vec3 b2 = rotate(make_vec3( 100,  100, 500), ORIGIN, 30.0f, Y_AXIS);
+	vec3 c2 = rotate(make_vec3(-100,  100, 500), ORIGIN, 30.0f, Y_AXIS);
+	vec3 d2 = rotate(make_vec3(-100, -100, 500), ORIGIN, 30.0f, Y_AXIS);
 
-	vec2 screenA, screenB, screenC, screenD;
-	double zA, zB, zC, zD;
-	bool t1 = projection(a, &screenA, &zA);
-	bool t2 = projection(b, &screenB, &zB);
-	bool t3 = projection(c, &screenC, &zC);
-	bool t4 = projection(d, &screenD, &zD);
-	if (!t1 || !t2 || !t3 || !t4)
-		return;
+	// front
+	renderer_push_triangle(a, b, c, 16, 16, 16, 0, 0, 0);
+	renderer_push_triangle(a, c, d, 16, 16, 0, 0, 0, 16);
 
-	draw_triangle(screenA, screenB, screenC, zA, zB, zC, COL(0xEf, 0x33, 0x77), false);
-	draw_triangle(screenC, screenD, screenA, zC, zD, zA, COL(0xEf, 0x33, 0x77), true);
-	draw_point(screenA, RED);
-	draw_point(screenB, GREEN);
-	draw_point(screenC, BLUE);
+	// right
+	renderer_push_triangle(a, a2, b2, 16, 16, 16, 0, 0, 0);
+	renderer_push_triangle(a, b2, b, 16, 16, 0, 0, 0, 16);
+
+	// back
+	renderer_push_triangle(a2, c2, b2, 16, 16, 0, 0, 16, 0);
+	renderer_push_triangle(a2, d2, c2, 16, 16, 0, 16, 0, 0);
+
+	// left
+	renderer_push_triangle(d, c, c2, 16, 16, 0, 0, 0, 0);
+	renderer_push_triangle(d, c2, d2, 16, 16, 0, 0, 16, 16);
+
+	// top
+	renderer_push_triangle(b, b2, c2, 16, 16, 16, 0, 0, 0);
+	renderer_push_triangle(b, c2, c, 16, 16, 0, 0, 0, 16);
+
+	// bottom
+	renderer_push_triangle(a, d2, a2, 16, 16, 0, 0, 16, 0);
+	renderer_push_triangle(a, d, d2, 16, 16, 0, 16, 0, 0);
+
+	renderer_render();
 }
 
 int angle = 0;
@@ -256,5 +421,5 @@ void game_mouse_moved(int dx, int dy)
 
 void game_mouse_pressed(void)
 {
-	lockMouseOnNextFrame = true;
+	// lockMouseOnNextFrame = true;
 }

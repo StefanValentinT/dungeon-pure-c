@@ -82,7 +82,7 @@ void rebuild(char* exe_name)
 		printf("Succesfully rebuilt the build script.\n");
 		printf("Running the new build script artifact.\n");
 		system(exe_name);
-		abort();
+		exit(EXIT_SUCCESS);
 	}
 	else
 	{
@@ -122,6 +122,7 @@ int main(int argc, char** argv)
 
 	char command[CMD_SIZE];
 	char* cflags = "-Wall -Wextra -std=c23 -pedantic -g";
+	char* all_optim = "-O3 -flto";
 
 	// Game logic
 
@@ -131,7 +132,8 @@ int main(int argc, char** argv)
 	struct dirent* ent;
 	cmd_len += snprintf(
 	    command, sizeof(command),
-	    "gcc -shared -o out/libgame.so -O3 -flto -include src/prelude.h -Isrc -Iout/assets %s",
+	    "clang -shared -o out/libgame.so %s -include src/prelude.h -Isrc -Iout/assets %s",
+	    all_optim,
 	    cflags
 	);
 	if ((src = opendir("src")) != NULL)
@@ -184,7 +186,7 @@ int main(int argc, char** argv)
 	{
 		snprintf(
 		    command, sizeof(command),
-		    "gcc -o %s %s -O3 %s -Lout -Llib -lportaudio -framework CoreAudio "
+		    "clang -o %s %s -O3 %s -Lout -Llib -lportaudio -framework CoreAudio "
 		    "-framework AudioUnit -framework AudioToolbox "
 		    "-lgame %s",
 		    appBinary, appSource, appBuildOptions, cflags
