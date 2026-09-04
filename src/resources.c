@@ -6,6 +6,8 @@
 typedef enum
 {
 	GRASS_SIDE,
+	GRASS_BOTTOM,
+	GRASS_TOP
 } Texture;
 
 const Color* get_texture_color(u8 x, u8 y, Texture tex);
@@ -33,19 +35,34 @@ void set_font(Font font);
 #if __INCLUDE_LEVEL__ == 0
 
 #include "texture_grass_side.h"
+#include "texture_grass_top.h"
+#include "texture_grass_bottom.h"
 
 #include "display.c"
 
 const Color* get_texture_color(u8 x, u8 y, Texture tex)
 {
-	u32 index = y * GRASS_SIDE_WIDTH + x;
-	if (GRASS_SIDE_DATA_MASK[index] == 0)
+	if (tex == GRASS_SIDE)
 	{
-		return NULL;
-	}
-	else
+		u32 index = y * GRASS_SIDE_WIDTH + x;
+		if (GRASS_SIDE_DATA_MASK[index] == 0)
+			return NULL;
+		else
+			return &GRASS_SIDE_DATA[index];
+	} else if (tex == GRASS_TOP)
 	{
-		return &GRASS_SIDE_DATA[index];
+		u32 index = y * GRASS_TOP_WIDTH + x;
+		if (GRASS_TOP_DATA_MASK[index] == 0)
+			return NULL;
+		else
+			return &GRASS_TOP_DATA[index];
+	} else if (tex == GRASS_BOTTOM)
+	{
+		u32 index = y * GRASS_BOTTOM_WIDTH + x;
+		if (GRASS_BOTTOM_DATA_MASK[index] == 0)
+			return NULL;
+		else
+			return &GRASS_BOTTOM_DATA[index];
 	}
 }
 

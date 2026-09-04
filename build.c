@@ -107,9 +107,9 @@ void build_tools()
 	mysystem("./out/ttf2native res/fonts/iosevka.ttf out/assets/font_iosevka.h IOSEVKA -s 32");
 
 	mysystem("gcc -o out/png2native build-src/png2native.c");
-	mysystem(
-	    "./out/png2native res/textures/grass_side.png out/assets/texture_grass_side.h GRASS_SIDE"
-	);
+	mysystem("./out/png2native res/textures/grass_side.png out/assets/texture_grass_side.h GRASS_SIDE");
+	mysystem("./out/png2native res/textures/grass_top.png out/assets/texture_grass_top.h GRASS_TOP");
+	mysystem("./out/png2native res/textures/grass_bottom.png out/assets/texture_grass_bottom.h GRASS_BOTTOM");
 }
 
 #define CMD_SIZE 4096

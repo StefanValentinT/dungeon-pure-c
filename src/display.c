@@ -2,6 +2,7 @@
 #define DISPLAY_H
 
 #include "../game.h"
+#include "resources.c"
 
 #define RED COL(0xFF, 0x50, 0x50)
 #define GREEN COL(0x50, 0xFF, 0x50)
@@ -12,6 +13,8 @@
 
 #define YELLOW COL(0xFF, 0xFF, 0x00)
 #define MAGENTA COL(0xFF, 0x00, 0xFF)
+
+#define BACKGROUND COL(0x16, 0x1B, 0x36)
 
 #define DISPLAY_WIDTH 800
 #define DISPLAY_HEIGHT 600
@@ -41,7 +44,7 @@ void draw_triangle(
     double az, double bz, double cz,
     u8 au, u8 av,
     u8 bu, u8 bv,
-    u8 cu, u8 cv
+    u8 cu, u8 cv, Texture tex
 );
 void draw_fps(double fps);
 void draw_text(vec2 pos, const char* message, size msg_len, Color color, bool monochrome);
@@ -153,7 +156,7 @@ void draw_triangle(
     double az, double bz, double cz,
     u8 au, u8 av,
     u8 bu, u8 bv,
-    u8 cu, u8 cv
+    u8 cu, u8 cv, Texture tex
 )
 {
 	int bbminx = max(0, min(min(a.x, b.x), c.x));
@@ -187,11 +190,14 @@ void draw_triangle(
 			depth_buffer[y * DISPLAY_WIDTH + x] = z;
 
 			double inverse_z = 1.0 / (alpha / az + beta / bz + gamma / cz);
-			u8 localx = (alpha * au / az + beta * bu / bz + gamma * cu / cz) * inverse_z;
-			u8 localy = (alpha * av / az + beta * bv / bz + gamma * cv / cz) * inverse_z;
-			col = get_texture_color(localx, localy, GRASS_SIDE);
+			u8 localx = min(15, (alpha * au / az + beta * bu / bz + gamma * cu / cz) * inverse_z);
+			u8 localy = min(15, (alpha * av / az + beta * bv / bz + gamma * cv / cz) * inverse_z);
+			col = get_texture_color(localx, localy, tex);
 			if (col != NULL)
 			{
+				if (col->r == 0xFF && col->g == 0xFF && col->b == 0xFF){
+					printf("pure white at %d %d \n", localx, localy);
+				}
 				put(x, y, *col);
 			}
 		}
