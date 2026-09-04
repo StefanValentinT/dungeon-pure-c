@@ -12,7 +12,7 @@
 #include "renderer.c"
 #include "vectors.c"
 
-#define FPS 400
+#define FPS 100
 
 #define AUDIO_SAMPLE_RATE 44000
 static_assert(AUDIO_SAMPLE_RATE % FPS == 0, "Audio sample rate must be divisible by fps.");
@@ -81,6 +81,8 @@ void audio_update()
 			phase -= 2.0 * M_PI;
 	}
 }
+
+double splash_time = 5.0;
 
 void draw()
 {
@@ -163,7 +165,7 @@ void update_keys()
 	}
 }
 
-void game_update(float dt)
+void draw_scene(float dt)
 {
 	clear_screen(BACKGROUND);
 	update_keys();
@@ -173,13 +175,25 @@ void game_update(float dt)
 	camera_movement.x = 0;
 	camera_movement.y = 0;
 	camera_movement.z = 0;
-
+	
 	// audio_update();
-
 	draw();
-
+	
 	double fps = 1.0 / dt;
 	draw_fps(fps);
+}
+
+void game_update(float dt)
+{
+	if (splash_time > 0)
+	{
+		printf("%f\n", splash_time);
+		draw_image(SPLASH2_IMAGE);
+		splash_time -= dt;
+	} else
+	{
+		draw_scene(dt);
+	}
 }
 
 #define MAX_PITCH (M_PI / 2.0)

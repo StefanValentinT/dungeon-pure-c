@@ -48,7 +48,7 @@ struct
 	Texture* textures;
 	size texture_count;
 	size texture_capacity;
-} renderer = {NULL, 0, 0};
+} renderer = {NULL, 0, 0, NULL, 0, 0};
 
 static struct
 {

@@ -7,8 +7,6 @@
 #include <time.h>
 
 #define RGFW_GL_RENDERER
-// #define X11_RENDERER
-
 
 #if defined(RGFW_GL_RENDERER)
 #define RENDERER "rgfw_gl"
@@ -110,6 +108,7 @@ void build_tools()
 	mysystem("./out/png2native res/textures/grass_side.png out/assets/texture_grass_side.h GRASS_SIDE");
 	mysystem("./out/png2native res/textures/grass_top.png out/assets/texture_grass_top.h GRASS_TOP");
 	mysystem("./out/png2native res/textures/grass_bottom.png out/assets/texture_grass_bottom.h GRASS_BOTTOM");
+	mysystem("./out/png2native res/splash2.png out/assets/image_splash2.h IMAGE_SPLASH2");
 }
 
 #define CMD_SIZE 4096
@@ -226,7 +225,7 @@ int main(int argc, char** argv)
 #if defined(__APPLE__)
 
 #if defined(RGFW_GL_RENDERER)
-	appBuildOptions = "-Ilib -Llib -lportaudio "
+	appBuildOptions = "-Iapp/app-lib -Lapp/app-lib -lportaudio "
 		"-framework OpenGL -framework Cocoa -framework CoreAudio -framework AudioUnit -framework AudioToolbox";
 #elif defined(X11_RENDERER)
 	appBuildOptions = "-I/opt/X11/include -L/opt/X11/lib -lX11";

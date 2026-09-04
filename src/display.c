@@ -37,6 +37,7 @@ void clear_screen(Color color);
 void put(u32 x, u32 y, Color c);
 void put_checked(u32 x, u32 y, Color c);
 
+void draw_image(Image img);
 void draw_point(vec2 point, Color c);
 void draw_line(vec2 p1, vec2 p2, Color color);
 void draw_triangle(
@@ -53,6 +54,7 @@ void draw_text(vec2 pos, const char* message, size msg_len, Color color, bool mo
 #if __INCLUDE_LEVEL__ == 0
 
 #include "resources.c"
+#include <assert.h>
 #include <inttypes.h>
 #include <stdio.h>
 
@@ -90,6 +92,27 @@ void put_checked(u32 x, u32 y, Color c)
 	if (x >= DISPLAY_WIDTH || y >= DISPLAY_HEIGHT)
 		return;
 	put(x, y, c);
+}
+
+void draw_image(Image img)
+{
+	int width = get_image_width(img), height = get_image_height(img);
+	int factorx = DISPLAY_WIDTH / width;
+	int factory = DISPLAY_HEIGHT / height;
+	for (int y = 0; y < height; y++)
+	{
+		for (int x = 0; x < width; x++)
+		{
+			Color color = *get_image_color(x, y, img);
+			for (int dy = 0; dy < factory; dy++)
+			{
+				for (int dx = 0; dx < factorx; dx++)
+				{
+					put((x*factorx) + dx, (y*factory) + dy, color);
+				}
+			}
+		}
+	}
 }
 
 void draw_point(vec2 point, Color c)
@@ -164,9 +187,6 @@ void draw_triangle(
 	int bbmaxx = min(DISPLAY_WIDTH, max(max(a.x, b.x), c.x));
 	int bbmaxy = min(DISPLAY_HEIGHT, max(max(a.y, b.y), c.y));
 
-	u32 width = bbmaxx - bbminx;
-	u32 height = bbmaxy - bbminy;
-
 	int area = signed_triangle_area(a.x, a.y, b.x, b.y, c.x, c.y);
 	const Color* col;
 	for (int x = bbminx; x < bbmaxx; x++)
@@ -195,9 +215,6 @@ void draw_triangle(
 			col = get_texture_color(localx, localy, tex);
 			if (col != NULL)
 			{
-				if (col->r == 0xFF && col->g == 0xFF && col->b == 0xFF){
-					printf("pure white at %d %d \n", localx, localy);
-				}
 				put(x, y, *col);
 			}
 		}
@@ -224,8 +241,6 @@ void draw_text(vec2 pos, const char* message, size msg_len, Color color, bool mo
 {
 	i32 pen_x = pos.x - font_min_xoff;
 	i32 pen_y = pos.y - font_min_yoff;
-	Color temp;
-
 	int threshold = monochrome ? 128 : 0;
 
 	for (size i = 0; i < msg_len; i++)

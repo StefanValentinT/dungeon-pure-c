@@ -14,6 +14,15 @@ const Color* get_texture_color(u8 x, u8 y, Texture tex);
 
 typedef enum
 {
+	SPLASH2_IMAGE,
+} Image;
+
+const Color* get_image_color(u32 x, u32 y, Image img);
+int get_image_width(Image img);
+int get_image_height(Image img);
+ 
+typedef enum
+{
 	MONOGRAM,
 	IOSEVKA
 } Font;
@@ -42,29 +51,65 @@ void set_font(Font font);
 
 const Color* get_texture_color(u8 x, u8 y, Texture tex)
 {
-	if (tex == GRASS_SIDE)
+	u32 index;
+	switch (tex)
 	{
-		u32 index = y * GRASS_SIDE_WIDTH + x;
+	case  GRASS_SIDE:
+		index = y * GRASS_SIDE_WIDTH + x;
 		if (GRASS_SIDE_DATA_MASK[index] == 0)
 			return NULL;
 		else
 			return &GRASS_SIDE_DATA[index];
-	} else if (tex == GRASS_TOP)
-	{
-		u32 index = y * GRASS_TOP_WIDTH + x;
+			
+	case GRASS_TOP:
+		index = y * GRASS_TOP_WIDTH + x;
 		if (GRASS_TOP_DATA_MASK[index] == 0)
 			return NULL;
 		else
 			return &GRASS_TOP_DATA[index];
-	} else if (tex == GRASS_BOTTOM)
-	{
-		u32 index = y * GRASS_BOTTOM_WIDTH + x;
+			
+	case GRASS_BOTTOM:
+		index = y * GRASS_BOTTOM_WIDTH + x;
 		if (GRASS_BOTTOM_DATA_MASK[index] == 0)
 			return NULL;
 		else
 			return &GRASS_BOTTOM_DATA[index];
 	}
+	return NULL;
 }
+
+#include "image_splash2.h"
+
+static_assert(DISPLAY_WIDTH  % IMAGE_SPLASH2_WIDTH  == 0);
+static_assert(DISPLAY_HEIGHT % IMAGE_SPLASH2_HEIGHT == 0);
+
+const Color* get_image_color(u32 x, u32 y, Image img)
+{
+	switch (img)
+	{
+		case SPLASH2_IMAGE:
+			return &IMAGE_SPLASH2_DATA[y * IMAGE_SPLASH2_WIDTH + x];
+	}
+}
+
+int get_image_width(Image img)
+{
+	switch (img)
+	{
+		case SPLASH2_IMAGE:
+			return IMAGE_SPLASH2_WIDTH;
+	}
+}
+
+int get_image_height(Image img)
+{
+	switch (img)
+	{
+		case SPLASH2_IMAGE:
+			return IMAGE_SPLASH2_HEIGHT;
+	}
+}
+
 
 bakedchar* font_char_data;
 u8* font_data;

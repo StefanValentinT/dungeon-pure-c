@@ -197,7 +197,7 @@ int main(void)
 	u64 delta_time = NANOS_IN_SEC / game.fps;
 	printf("target delta time = %llu\n", delta_time);
 
-	u64 start, end, delta;
+	u64 start, end, delta = delta_time;
 	bool locked = false;
 	i32 lastMouseX = 0;
 	i32 lastMouseY = 0;
@@ -290,6 +290,8 @@ int main(void)
 		if (delta < delta_time)
 		{
 			usleep((delta_time - delta) / 1000);
+			end = get_time();
+			delta = end - start;
 		}
 	}
 

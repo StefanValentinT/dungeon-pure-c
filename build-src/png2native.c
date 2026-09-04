@@ -62,7 +62,7 @@ int main(int argc, char** argv)
 	}
 	fprintf(out, "};\n\n");
 
-	fprintf(out, "#endif %s_H\n", name);
+	fprintf(out, "#endif\n");
 
 	fclose(out);
 

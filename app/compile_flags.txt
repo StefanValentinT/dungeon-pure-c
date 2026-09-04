@@ -1,2 +1,2 @@
--I../lib
+-I./app-lib
 -I/opt/X11/include
