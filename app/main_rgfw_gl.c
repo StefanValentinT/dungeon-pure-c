@@ -106,7 +106,7 @@ int main(void)
 {
 	Game game = game_init();
 	const bool limit_fps = game.limit_fps;
-
+	
 	PaError err = Pa_Initialize();
 	if (err != paNoError)
 	{
@@ -169,6 +169,8 @@ int main(void)
 	glAttachShader(program, v);
 	glAttachShader(program, f);
 	glLinkProgram(program);
+	glDeleteShader(v);
+	glDeleteShader(f);
 
 	float quad[] = {-1, -1, 0, 1, 1, -1, 1, 1, 1, 1, 1, 0, -1, -1, 0, 1, 1, 1, 1, 0, -1, 1, 0, 0};
 
@@ -179,6 +181,9 @@ int main(void)
 	glBindVertexArray(vao);
 	glBindBuffer(GL_ARRAY_BUFFER, vbo);
 	glBufferData(GL_ARRAY_BUFFER, sizeof quad, quad, GL_STATIC_DRAW);
+
+	glUseProgram(program);
+	glBindVertexArray(vao);
 
 	glVertexAttribPointer(0, 2, GL_FLOAT, 0, 4 * sizeof(float), 0);
 	glEnableVertexAttribArray(0);
@@ -194,6 +199,8 @@ int main(void)
 	    GL_TEXTURE_2D, 0, GL_RGBA8, game.display_width, game.display_height, 0, GL_RGBA,
 	    GL_UNSIGNED_BYTE, 0
 	);
+	
+	glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
 
 	u64 delta_time = NANOS_IN_SEC / game.fps;
 	printf("target delta time = %llu\n", delta_time);
@@ -202,6 +209,13 @@ int main(void)
 	bool locked = false;
 	i32 lastMouseX = 0;
 	i32 lastMouseY = 0;
+
+	int fb_w = 0;
+	int fb_h = 0;
+	int viewport_w = 0;
+	int viewport_h = 0;
+	int viewport_x = 0;
+	int viewport_y = 0;
 
 	while (!RGFW_window_shouldClose(win))
 	{
@@ -272,23 +286,39 @@ int main(void)
 		// 	// break;
 		// }
 
-		glBindTexture(GL_TEXTURE_2D, tex);
+		int new_fb_w, new_fb_h;
+		RGFW_window_getSizeInPixels(win, &new_fb_w, &new_fb_h);
+		if (new_fb_w != fb_w || new_fb_h != fb_h)
+		{
+		    fb_w = new_fb_w;
+		    fb_h = new_fb_h;
+
+		    viewport_w = fb_w;
+		    viewport_h = fb_w * game.display_height / game.display_width;
+
+		    if (viewport_h > fb_h)
+		    {
+		        viewport_h = fb_h;
+		        viewport_w = fb_h * game.display_width / game.display_height;
+		    }
+
+		    viewport_x = (fb_w - viewport_w) >> 1;
+		    viewport_y = (fb_h - viewport_h) >> 1;
+
+		    glViewport(viewport_x, viewport_y, viewport_w, viewport_h);
+		}
+
+		glClear(GL_COLOR_BUFFER_BIT);
 		glTexSubImage2D(
 		    GL_TEXTURE_2D, 0, 0, 0, game.display_width, game.display_height, GL_BGRA,
 		    GL_UNSIGNED_BYTE, game.display
 		);
-
-		glClear(GL_COLOR_BUFFER_BIT);
-
-		glUseProgram(program);
-		glBindVertexArray(vao);
 		glDrawArrays(GL_TRIANGLES, 0, 6);
 
 		RGFW_window_swapBuffers_OpenGL(win);
 
 		end = get_time();
 		delta = end - start;
-
 		if (limit_fps)
 		{
 			if (delta < delta_time)

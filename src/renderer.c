@@ -42,6 +42,7 @@ size renderer_draw();
 #include "display.c"
 
 #define NEAR_PLANE 1.0
+#define FOV_RAD (90.0 * PI / 180.0)
 
 struct
 {
@@ -170,8 +171,10 @@ vec3 rotate(vec3 pos, vec3 around, double angle_radians, Axis axis)
 
 void projection(vec3 v, vec2* out, double* out_z)
 {
-    v.x = v.x / v.z;
-    v.y = v.y / v.z;
+    double f = 1.0 / tan(FOV_RAD / 2.0);
+
+    v.x = (v.x / v.z) * f;
+    v.y = (v.y / v.z) * f;
 
     v.x = (v.x + 1.0) * (DISPLAY_WIDTH / 2);
     v.y = (1.0 - v.y) * (DISPLAY_HEIGHT / 2);
@@ -233,6 +236,48 @@ vec3 clip_line(vec3 a, vec3 b, u8 au, u8 av, u8 bu, u8 bv, u8* outu, u8* outv, d
 	return point;	
 }
 
+bool triangle_outside_frustum(vec3 a, vec3 b, vec3 c)
+{
+    double half_height_a = a.z * tan(FOV_RAD / 2.0);
+    double half_height_b = b.z * tan(FOV_RAD / 2.0);
+    double half_height_c = c.z * tan(FOV_RAD / 2.0);
+
+    double half_width_a = half_height_a * DISPLAY_ASPECT;
+    double half_width_b = half_height_b * DISPLAY_ASPECT;
+    double half_width_c = half_height_c * DISPLAY_ASPECT;
+
+    if (a.z < NEAR_PLANE &&
+        b.z < NEAR_PLANE &&
+        c.z < NEAR_PLANE)
+        return true;
+
+    if (a.z > FAR_PLANE &&
+        b.z > FAR_PLANE &&
+        c.z > FAR_PLANE)
+        return true;
+
+    if (a.x < -half_width_a &&
+        b.x < -half_width_b &&
+        c.x < -half_width_c)
+        return true;
+
+    if (a.x > half_width_a &&
+        b.x > half_width_b &&
+        c.x > half_width_c)
+        return true;
+
+    if (a.y > half_height_a &&
+        b.y > half_height_b &&
+        c.y > half_height_c)
+        return true;
+
+    if (a.y < -half_height_a &&
+        b.y < -half_height_b &&
+        c.y < -half_height_c)
+        return true;
+
+    return false;
+}
 
 void renderer_push_triangle(
     vec3 a, vec3 b, vec3 c,
@@ -241,22 +286,27 @@ void renderer_push_triangle(
     u8 cu, u8 cv, Texture tex
 )
 {
+	if (a.z > FAR_PLANE && b.z > FAR_PLANE && c.z > FAR_PLANE)
+	{
+		return;
+	}
+
 	a = rotate(a, camera.pos, -camera.yaw, Y_AXIS);
 	a = rotate(a, camera.pos, -camera.pitch, X_AXIS);
-	
+	a = vec3_sub(a, camera.pos);
+		
 	b = rotate(b, camera.pos, -camera.yaw, Y_AXIS);
 	b = rotate(b, camera.pos, -camera.pitch, X_AXIS);
+	b = vec3_sub(b, camera.pos);
 	
 	c = rotate(c, camera.pos, -camera.yaw, Y_AXIS);
 	c = rotate(c, camera.pos, -camera.pitch, X_AXIS);
-	
-	a = vec3_sub(a, camera.pos);
-	b = vec3_sub(b, camera.pos);
 	c = vec3_sub(c, camera.pos);
+
 	a.x *= DISPLAY_ASPECT;
 	b.x *= DISPLAY_ASPECT;
 	c.x *= DISPLAY_ASPECT;
-	
+
 	vec3 in[3] = {a, b, c};
 	u8 iu[3] = {au, bu, cu}, iv[3] = {av, bv, cv};
 
