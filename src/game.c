@@ -1,6 +1,5 @@
 #include "../game.h"
 
-#include <assert.h>
 #include <math.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -11,8 +10,11 @@
 #include "resources.c"
 #include "renderer.c"
 #include "vectors.c"
+#include "chunk.c"
+#include "noise.c"
 
 #define FPS 100
+#define LIMIT_FPS false
 
 #define AUDIO_SAMPLE_RATE 44000
 static_assert(AUDIO_SAMPLE_RATE % FPS == 0, "Audio sample rate must be divisible by fps.");
@@ -25,15 +27,23 @@ static bool key_map[KEY_COUNT];
 static i16 audio[AUDIO_CAPACITY];
 static bool lock_mouse = false;
 
-#define CAMERA_SPEED 200.0
+#define CAMERA_SPEED 400.0
 #define CAMERA_SENSITIVITY 0.001
 
 vec3 camera_movement;
 
+
+Chunk chunk;
+
+
 Game game_init()
 {
+	set_time_seed();
+	
 	camera_init();
 	camera_movement = make_vec3(0, 0, 0);
+
+	chunk_init(&chunk, 0, 0);
 
 	clear_screen(BACKGROUND);
 
@@ -44,8 +54,10 @@ Game game_init()
 
 	set_font(IOSEVKA);
 
+
 	return (Game){
 	    .fps = FPS,
+	    .limit_fps = LIMIT_FPS,
 
 	    .lock_mouse_on_next_frame = &lock_mouse,
 
@@ -75,58 +87,32 @@ void audio_update()
 		audio[frame * 2 + 0] = sample;
 		audio[frame * 2 + 1] = sample;
 
-		phase += 2.0 * M_PI * frequency / sampleRate;
+		phase += 2.0 * PI * frequency / sampleRate;
 
-		if (phase >= 2.0 * M_PI)
-			phase -= 2.0 * M_PI;
+		if (phase >= 2.0 * PI)
+			phase -= 2.0 * PI;
 	}
 }
 
-double splash_time = 5.0;
+double splash_time = 0.5;
 
-void draw()
+void draw_world()
 {
 	renderer_flush();
 
-	vec3 a = make_vec3( 100, -100, 300);
-	vec3 b = make_vec3( 100,  100, 300);
-	vec3 c = make_vec3(-100,  100, 300);
-	vec3 d = make_vec3(-100, -100, 300);
+	chunk_draw(&chunk);	
 	
-	vec3 a2 = make_vec3( 100, -100, 500);
-	vec3 b2 = make_vec3( 100,  100, 500);
-	vec3 c2 = make_vec3(-100,  100, 500);
-	vec3 d2 = make_vec3(-100, -100, 500);
-
-	// front
-	renderer_push_triangle(a, b, c, 16, 16, 16, 0, 0, 0, GRASS_SIDE);
-	renderer_push_triangle(a, c, d, 16, 16, 0, 0, 0, 16, GRASS_SIDE);
-
-	// right
-	renderer_push_triangle(a, a2, b2, 0, 16, 16, 16, 16, 0, GRASS_SIDE);
-	renderer_push_triangle(a, b2, b, 0, 16, 16, 0, 0, 0, GRASS_SIDE);
-
-	// back
-	renderer_push_triangle(a2, c2, b2, 0, 16, 16, 0, 0, 0, GRASS_SIDE);
-	renderer_push_triangle(a2, d2, c2, 0, 16, 16, 16, 16, 0, GRASS_SIDE);
-
-	// left
-	renderer_push_triangle(d, c, c2, 16, 16, 16, 0, 0, 0, GRASS_SIDE);
-	renderer_push_triangle(d, c2, d2, 16, 16, 0, 0, 0, 16, GRASS_SIDE);
-
-	// top
-	renderer_push_triangle(b, b2, c2, 16, 16, 16, 0, 0, 0, GRASS_TOP);
-	renderer_push_triangle(b, c2, c, 16, 16, 0, 0, 0, 16, GRASS_TOP);
-
-	// bottom
-	renderer_push_triangle(a, d2, a2, 16, 16, 0, 0, 16, 0, GRASS_BOTTOM);
-	renderer_push_triangle(a, d, d2, 16, 16, 0, 16, 0, 0, GRASS_BOTTOM);
-
-	renderer_draw();
+	size draw_count = renderer_draw();
 
 	vec2 center = make_vec2(DISPLAY_WIDTH/2, DISPLAY_HEIGHT/2);
 	draw_line(make_vec2(center.x - 10, center.y), make_vec2(center.x + 10, center.y), WHITE);
 	draw_line(make_vec2(center.x, center.y - 10), make_vec2(center.x, center.y + 10), WHITE);
+
+	char vmsg[50];
+	snprintf(vmsg, sizeof(vmsg), "Vertex count  : %ld", renderer_get_vertex_count());
+	draw_text(make_vec2(10, 50), vmsg, sizeof(vmsg), RED, false);
+	snprintf(vmsg, sizeof(vmsg), "Vertices drawn: %ld", draw_count);
+	draw_text(make_vec2(10, 75), vmsg, sizeof(vmsg), RED, false);
 }
 
 void update_keys()
@@ -165,6 +151,8 @@ void update_keys()
 	}
 }
 
+char out_buffer[256];
+
 void draw_scene(float dt)
 {
 	clear_screen(BACKGROUND);
@@ -177,7 +165,9 @@ void draw_scene(float dt)
 	camera_movement.z = 0;
 	
 	// audio_update();
-	draw();
+	draw_world();
+
+	draw_text(make_vec2(10, DISPLAY_HEIGHT - 50), out_buffer, sizeof(out_buffer), RED, false);
 	
 	double fps = 1.0 / dt;
 	draw_fps(fps);
@@ -187,7 +177,6 @@ void game_update(float dt)
 {
 	if (splash_time > 0)
 	{
-		printf("%f\n", splash_time);
 		draw_image(SPLASH2_IMAGE);
 		splash_time -= dt;
 	} else
@@ -196,7 +185,7 @@ void game_update(float dt)
 	}
 }
 
-#define MAX_PITCH (M_PI / 2.0)
+#define MAX_PITCH (PI / 2.0)
 
 void game_mouse_moved(int dx, int dy)
 {

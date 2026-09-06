@@ -14,6 +14,7 @@ typedef struct {
 typedef struct
 {
 	u32 fps;
+	bool limit_fps;
 
 	bool* lock_mouse_on_next_frame;
 	

@@ -6,16 +6,6 @@
 #include <sys/stat.h>
 #include <time.h>
 
-#define RGFW_GL_RENDERER
-
-#if defined(RGFW_GL_RENDERER)
-#define RENDERER "rgfw_gl"
-#elif defined(X11_RENDERER)
-#define RENDERER "x11"
-#else
-#error "No Renderer selected."
-#endif
-
 typedef struct
 {
 	bool exists;
@@ -194,15 +184,28 @@ int main(int argc, char** argv)
 		"-ffast-math ";
 	}
 
+	char* janet_link = ""; // "-Lout -ljanet";
+
+	// Janet
+
+	// cmd_len = 0;
+	// if (needs_rebuild("lib/janet.c", "out/libjanet.a"))
+	// {
+	// 	cmd_len += snprintf(command, sizeof(command), "clang -c -o out/janet.o lib/janet.c -Ilib -std=c99 %s", all_optim);
+	// 	mysystem(command);
+	// 	mysystem("ar rcs out/libjanet.a out/janet.o");
+	// }
+
 	// Game logic
 
 	cmd_len = 0;
 
 	cmd_len += snprintf(
 	    command, sizeof(command),
-	    "clang -shared -o out/libgame.so -include src/prelude.h -Isrc -Iout/assets %s %s",
+	    "clang -shared -o out/libgame.so -include src/prelude.h -Isrc -Ilib -Iout/assets %s %s %s",
 	    all_optim,
-	    cflags
+	    cflags,
+	    janet_link
 	);
 	cmd_len = add_dir_to_cmd(command, cmd_len, "src");
 	mysystem(command);
@@ -211,7 +214,7 @@ int main(int argc, char** argv)
 
 	cmd_len = 0;
 
-	char* appSource = "app/main_" RENDERER ".c";
+	char* appSource = "app/main_rgfw_gl.c";
 	char* appBinary;
 	if (release)
 	{
@@ -220,24 +223,9 @@ int main(int argc, char** argv)
 	{
 		appBinary = "out/app";
 	}
-	char* appBuildOptions = NULL;
 
-#if defined(__APPLE__)
-
-#if defined(RGFW_GL_RENDERER)
-	appBuildOptions = "-Iapp/app-lib -Lapp/app-lib -lportaudio "
+	char* appBuildOptions = "-Iapp/app-lib -Lapp/app-lib -lportaudio "
 		"-framework OpenGL -framework Cocoa -framework CoreAudio -framework AudioUnit -framework AudioToolbox";
-#elif defined(X11_RENDERER)
-	appBuildOptions = "-I/opt/X11/include -L/opt/X11/lib -lX11";
-#else
-	printf("Invalid renderer configuration.\n");
-	abort();
-#endif
-
-#else
-	// TODO: Test on linux.
-	appBuildOptions = "-Ilib -lgl";
-#endif
 
 	if (needs_rebuild(appSource, appBinary))
 	{
@@ -258,7 +246,8 @@ int main(int argc, char** argv)
 		    cmd_len += snprintf(
 		        command + cmd_len,
 		        sizeof(command) - cmd_len,
-		        " -Iout/assets -Isrc"
+		        " -include src/prelude.h -Iout/assets -Isrc %s",
+		        janet_link
 		    );
 		} else
 		{
@@ -271,6 +260,6 @@ int main(int argc, char** argv)
 
 		mysystem(command);
 	}
-
+	
 	return EXIT_SUCCESS;
 }

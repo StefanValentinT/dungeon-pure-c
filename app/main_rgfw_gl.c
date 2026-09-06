@@ -105,6 +105,7 @@ Key rgfwKeyToKey(RGFW_key key)
 int main(void)
 {
 	Game game = game_init();
+	const bool limit_fps = game.limit_fps;
 
 	PaError err = Pa_Initialize();
 	if (err != paNoError)
@@ -287,11 +288,15 @@ int main(void)
 
 		end = get_time();
 		delta = end - start;
-		if (delta < delta_time)
+
+		if (limit_fps)
 		{
-			usleep((delta_time - delta) / 1000);
-			end = get_time();
-			delta = end - start;
+			if (delta < delta_time)
+			{
+				usleep((delta_time - delta) / 1000);
+				end = get_time();
+				delta = end - start;
+			}
 		}
 	}
 

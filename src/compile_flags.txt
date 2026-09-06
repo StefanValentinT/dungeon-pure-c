@@ -1,4 +1,5 @@
--Isrc
+-I../src
+-I../lib
 -I../out/assets
 -pedantic
 -std=c23

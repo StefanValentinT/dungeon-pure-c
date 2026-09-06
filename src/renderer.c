@@ -25,7 +25,11 @@ void renderer_push_triangle(
     u8 bu, u8 bv,
     u8 cu, u8 cv, Texture tex
 );
-void renderer_draw();
+void renderer_push_cube(double x, double y, double z,
+                        int width,
+                        bool front, bool back, bool left, bool right, bool top, bool bottom);
+size renderer_get_vertex_count();
+size renderer_draw();
 
 #endif
 #if __INCLUDE_LEVEL__ == 0
@@ -49,6 +53,11 @@ struct
 	size texture_count;
 	size texture_capacity;
 } renderer = {NULL, 0, 0, NULL, 0, 0};
+
+size renderer_get_vertex_count()
+{
+	return renderer.vertex_count;
+}
 
 static struct
 {
@@ -131,7 +140,7 @@ vec3 rotate(vec3 pos, vec3 around, double angle_radians, Axis axis)
 	{
 		xAxis.x = cos(angle_radians);
 		xAxis.y = sin(angle_radians);
-		yAxis.x = sin(angle_radians + M_PI);
+		yAxis.x = sin(angle_radians + PI);
 		yAxis.y = cos(angle_radians);
 	} else if (axis == Y_AXIS)
 	{
@@ -248,99 +257,107 @@ void renderer_push_triangle(
 	b.x *= DISPLAY_ASPECT;
 	c.x *= DISPLAY_ASPECT;
 	
-	vec3 clipped[3] = {0};
-	u8 clipped_u[3] = {0}, clipped_v[3] = {0};
-	vec3 not_clipped[3] = {0};
-	u8 not_clipped_u[3] = {0}, not_clipped_v[3] = {0};
-	int clipped_count = 0;
-	int unclipped_count = 0;
+	vec3 in[3] = {a, b, c};
+	u8 iu[3] = {au, bu, cu}, iv[3] = {av, bv, cv};
 
-	if (a.z < NEAR_PLANE) {
-		clipped[clipped_count] = a;
-		clipped_u[clipped_count] = au;
-		clipped_v[clipped_count] = av;
-		clipped_count++;
-	} else {
-		not_clipped[unclipped_count] = a;
-		not_clipped_u[unclipped_count] = au;
-		not_clipped_v[unclipped_count] = av;
-		unclipped_count++;
-	}
-	if (b.z < NEAR_PLANE) {
-		clipped[clipped_count] = b;
-		clipped_u[clipped_count] = bu;
-		clipped_v[clipped_count] = bv;
-		clipped_count++;
-	} else {
-		not_clipped[unclipped_count] = b;
-		not_clipped_u[unclipped_count] = bu;
-		not_clipped_v[unclipped_count] = bv;
-		unclipped_count++;
-	}
-	if (c.z < NEAR_PLANE) {
-		clipped[clipped_count] = c;
-		clipped_u[clipped_count] = cu;
-		clipped_v[clipped_count] = cv;
-		clipped_count++;
-	} else {
-		not_clipped[unclipped_count] = c;
-		not_clipped_u[unclipped_count] = cu;
-		not_clipped_v[unclipped_count] = cv;
-		unclipped_count++;
-	}
+	vec3 out[4];
+	u8 ou[4], ov[4];
+	int count = 0;
 
-	vec3 p1, p2;
-	u8 p1u, p1v, p2u, p2v;
-	switch (clipped_count)
+	for (int i = 0; i < 3; i++)
 	{
-	case 0:
-		renderer_push_vertex(a, au, av);
-		renderer_push_vertex(b, bu, bv);
-		renderer_push_vertex(c, cu, cv);
-		renderer_push_triangle_texture(tex);
-		break;
+		int j = (i + 1) % 3;
+		bool a_in = in[i].z >= NEAR_PLANE;
+		bool b_in = in[j].z >= NEAR_PLANE;
 
-	case 1:
-		p1 = clip_line(clipped[0], not_clipped[0],
-		               clipped_u[0], clipped_v[0],
-		               not_clipped_u[0], not_clipped_v[0],
-		               &p1u, &p1v, NEAR_PLANE);		
-		p2 = clip_line(clipped[0], not_clipped[1],
-		               clipped_u[0], clipped_v[0],
-		               not_clipped_u[1], not_clipped_v[1],
-		               &p2u, &p2v, NEAR_PLANE);
+		if (a_in)
+		{
+			out[count] = in[i];
+			ou[count] = iu[i];
+			ov[count] = iv[i];
+			count++;
+		}
 
-		renderer_push_vertex(not_clipped[0], not_clipped_u[0], not_clipped_v[0]);
-		renderer_push_vertex(p1, p1u, p1v);
-		renderer_push_vertex(p2, p2u, p2v);
-		renderer_push_triangle_texture(tex);
-		
-		renderer_push_vertex(not_clipped[0], not_clipped_u[0], not_clipped_v[0]);
-		renderer_push_vertex(not_clipped[1], not_clipped_u[1], not_clipped_v[1]);
-		renderer_push_vertex(p2, p2u, p2v);
-		renderer_push_triangle_texture(tex);
-		break;
-		
-	case 2:
-		p1 = clip_line(clipped[0], not_clipped[0],		
-		               clipped_u[0], clipped_v[0],
-		               not_clipped_u[0], not_clipped_v[0],
-		               &p1u, &p1v, NEAR_PLANE);		
-		p2 = clip_line(clipped[1], not_clipped[0],
-		               clipped_u[1], clipped_v[1],
-		               not_clipped_u[0], not_clipped_v[0],
-		               &p2u, &p2v, NEAR_PLANE);		
+		if (a_in != b_in)
+		{
+			out[count] = clip_line(
+				in[i], in[j],
+				iu[i], iv[i], iu[j], iv[j],
+				&ou[count], &ov[count], NEAR_PLANE
+			);
+			count++;
+		}
+	}
 
-		renderer_push_vertex(p1, p1u, p1v);
-		renderer_push_vertex(p2, p2u, p2v);
-		renderer_push_vertex(not_clipped[0], not_clipped_u[0], not_clipped_v[0]);
+	for (int i = 1; i < count - 1; i++)
+	{
+		renderer_push_vertex(out[0], ou[0], ov[0]);
+		renderer_push_vertex(out[i], ou[i], ov[i]);
+		renderer_push_vertex(out[i + 1], ou[i + 1], ov[i + 1]);
 		renderer_push_triangle_texture(tex);
-		break;
 	}
 }
 
-void renderer_draw()
+void renderer_push_cube(double x, double y, double z,
+                        int width,
+                        bool front, bool back, bool left, bool right, bool top, bool bottom)
 {
+	vec3 a  = make_vec3(x,         y,         z-width);
+	vec3 b  = make_vec3(x,         y + width, z-width);
+	vec3 c  = make_vec3(x - width, y + width, z-width);
+	vec3 d  = make_vec3(x - width, y,         z-width);
+	
+	vec3 a2 = make_vec3(x,         y,         z);
+	vec3 b2 = make_vec3(x,         y + width, z);
+	vec3 c2 = make_vec3(x - width, y + width, z);
+	vec3 d2 = make_vec3(x  -width, y,         z);
+
+	// front
+	if (front)
+	{
+	renderer_push_triangle(a, b, c, 16, 16, 16, 0, 0, 0, GRASS_SIDE);
+	renderer_push_triangle(a, c, d, 16, 16, 0, 0, 0, 16, GRASS_SIDE);
+	}
+
+	// right
+	if (right)
+	{
+	renderer_push_triangle(a, a2, b2, 0, 16, 16, 16, 16, 0, GRASS_SIDE);
+	renderer_push_triangle(a, b2, b, 0, 16, 16, 0, 0, 0, GRASS_SIDE);
+	}
+
+	// back
+	if (back)
+	{
+	renderer_push_triangle(a2, c2, b2, 0, 16, 16, 0, 0, 0, GRASS_SIDE);
+	renderer_push_triangle(a2, d2, c2, 0, 16, 16, 16, 16, 0, GRASS_SIDE);
+	}
+
+	// left
+	if (left)
+	{
+	renderer_push_triangle(d, c, c2, 16, 16, 16, 0, 0, 0, GRASS_SIDE);
+	renderer_push_triangle(d, c2, d2, 16, 16, 0, 0, 0, 16, GRASS_SIDE);
+	}
+
+	// top
+	if (top)
+	{
+	renderer_push_triangle(b, b2, c2, 16, 16, 16, 0, 0, 0, GRASS_TOP);
+	renderer_push_triangle(b, c2, c, 16, 16, 0, 0, 0, 16, GRASS_TOP);
+	}
+
+	// bottom
+	if (bottom)
+	{
+	renderer_push_triangle(a, d2, a2, 16, 16, 0, 0, 16, 0, GRASS_BOTTOM);
+	renderer_push_triangle(a, d, d2, 16, 16, 0, 16, 0, 0, GRASS_BOTTOM);
+	}
+}
+
+size renderer_draw()
+{
+	size draw_count = 0;
 	for (size i = 0; (i + 2) < renderer.vertex_count; i += 3){
 		Vertex a = renderer.vertices[i];
 		Vertex b = renderer.vertices[i+1];
@@ -353,10 +370,21 @@ void renderer_draw()
 		projection(b.pos, &screenB, &bz);
 		projection(c.pos, &screenC, &cz);
 
+		// Backface culling
+		double cross =
+		    (screenB.x - screenA.x) * (screenC.y - screenA.y) -
+		    (screenB.y - screenA.y) * (screenC.x - screenA.x);
+		if (cross >= 0)
+		{
+		    continue;
+		}
+		
 		draw_triangle(screenA, screenB, screenC,
 		              az, bz, cz,
 		              a.u, a.v, b.u, b.v, c.u, c.v, tex);
+		draw_count += 3;
 	}
+	return draw_count;
 }
 
 #endif

@@ -20,7 +20,7 @@
 #define DISPLAY_HEIGHT 600
 #define DISPLAY_ASPECT ((float)DISPLAY_HEIGHT / DISPLAY_WIDTH)
 
-#define FAR_PLANE 5000
+#define FAR_PLANE 10000
 
 typedef struct
 {
