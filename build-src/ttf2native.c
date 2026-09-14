@@ -117,7 +117,7 @@ int main(int argc, char** argv)
 	fprintf(out, "#define %s_MIN_XOFF %d\n", name, min_xoff);
 	fprintf(out, "#define %s_MIN_YOFF %d\n\n", name, min_yoff);
 
-	fprintf(out, "const bakedchar %s_CHAR_DATA[%d] = {\n", name, NUM_CHARS);
+	fprintf(out, "static const bakedchar %s_CHAR_DATA[%d] = {\n", name, NUM_CHARS);
 	for (int i = 0; i < NUM_CHARS; i++)
 	{
 		fprintf(
@@ -128,7 +128,7 @@ int main(int argc, char** argv)
 		);
 	}
 	fprintf(out, "};\n");
-	fprintf(out, "const unsigned char %s_DATA[%d] = {\n", name, WIDTH * HEIGHT);
+	fprintf(out, "static const unsigned char %s_DATA[%d] = {\n", name, WIDTH * HEIGHT);
 
 	int pixels_count = WIDTH * n;
 	int row_size = WIDTH;

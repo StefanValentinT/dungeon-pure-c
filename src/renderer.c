@@ -4,6 +4,16 @@
 #include "vectors.c"
 #include "resources.c"
 
+struct
+{
+	vec3 pos;
+	double yaw;
+	double pitch;
+
+	vec3 forward;
+	vec3 right;
+} camera;
+
 typedef struct
 {
 	vec3 pos;
@@ -11,12 +21,7 @@ typedef struct
 } Vertex;
 
 void camera_init();
-void camera_set_pitch(double pitch);
-double camera_get_pitch();
-void camera_set_yaw(double yaw);
-double camera_get_yaw();
 void camera_recalculate();
-void camera_move(double x, double y, double z, double speed);
 
 void renderer_flush();
 void renderer_push_triangle(
@@ -60,39 +65,12 @@ size renderer_get_vertex_count()
 	return renderer.vertex_count;
 }
 
-static struct
-{
-	vec3 pos;
-	double yaw;
-	double pitch;
-
-	vec3 forward;
-	vec3 right;
-} camera;
-
 void camera_init()
 {
 	camera.pos = make_vec3(0.0, 0.0, -100.0);
 	camera.yaw = 0.0;
 	camera.pitch = 0.0;
 	camera_recalculate();
-}
-
-void camera_set_pitch(double pitch)
-{
-	camera.pitch = pitch;
-}
-double camera_get_pitch()
-{
-	return camera.pitch;
-}
-void camera_set_yaw(double yaw)
-{
-	camera.yaw = yaw;
-}
-double camera_get_yaw()
-{
-	return camera.yaw;
 }
 
 void camera_recalculate()
@@ -107,15 +85,6 @@ void camera_recalculate()
 	    0,
 	    -sin(camera.yaw)
 	);
-}
-
-void camera_move(double x, double y, double z, double speed)
-{
-	camera.pos.x += camera.forward.x * z * speed;
-	camera.pos.z += camera.forward.z * z * speed;
-	camera.pos.x += camera.right.x * x * speed;
-	camera.pos.z += camera.right.z * x * speed;
-	camera.pos.y += y * speed;
 }
 
 typedef enum

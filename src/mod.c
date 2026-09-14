@@ -1,7 +1,7 @@
 #ifndef MOD_H
 #define MOD_H
 
-#include "janet.h"
+// #include "janet.h"
 
 #endif
 #if __INCLUDE_LEVEL__ == 0

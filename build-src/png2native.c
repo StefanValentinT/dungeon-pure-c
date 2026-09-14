@@ -28,7 +28,7 @@ int main(int argc, char** argv)
 	fprintf(out, "#define %s_HEIGHT %d\n", name, height);
 	fprintf(out, "#define %s_WIDTH %d\n\n", name, width);
 
-	fprintf(out, "const u8 %s_DATA_MASK[%s_WIDTH*%s_HEIGHT] = \n", name, name, name);
+	fprintf(out, "static const u8 %s_DATA_MASK[%s_WIDTH*%s_HEIGHT] = \n", name, name, name);
 	fprintf(out, "{\n");
 	for (int y = 0; y < height; y++)
 	{
@@ -44,7 +44,7 @@ int main(int argc, char** argv)
 	}
 	fprintf(out, "};\n\n");
 
-	fprintf(out, "const Color %s_DATA[%s_WIDTH*%s_HEIGHT] = \n", name, name, name);
+	fprintf(out, "static const Color %s_DATA[%s_WIDTH*%s_HEIGHT] = \n", name, name, name);
 	fprintf(out, "{\n");
 	for (int y = 0; y < height; y++)
 	{

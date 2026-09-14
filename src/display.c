@@ -14,10 +14,10 @@
 #define YELLOW COL(0xFF, 0xFF, 0x00)
 #define MAGENTA COL(0xFF, 0x00, 0xFF)
 
-#define BACKGROUND COL(0x16, 0x1B, 0x36)
+#define SKY COL(0x16, 0x1B, 0x36)
 
-#define DISPLAY_WIDTH 1200
-#define DISPLAY_HEIGHT 750
+#define DISPLAY_WIDTH 800
+#define DISPLAY_HEIGHT 600
 #define DISPLAY_ASPECT ((float)DISPLAY_HEIGHT / DISPLAY_WIDTH)
 
 #define FAR_PLANE 10000
@@ -48,7 +48,8 @@ void draw_triangle(
     u8 cu, u8 cv, Texture tex
 );
 void draw_fps(double fps);
-void draw_text(vec2 pos, const char* message, size msg_len, Color color, bool monochrome);
+void draw_text(vec2 pos, const char* message, size msg_len, Color color, u8 scale);
+vec2 measure_text(const char* message, size msg_len, u8 scale);
 
 #endif
 #if __INCLUDE_LEVEL__ == 0
@@ -234,15 +235,14 @@ void draw_fps(double fps)
 
 	char msg[10];
 	snprintf(msg, sizeof(msg), "FPS: %04.0f", fps);
-	draw_text(make_vec2(10, 10), msg, sizeof(msg), fps_color, false);
+	draw_text(make_vec2(10, 10), msg, sizeof(msg), fps_color, 1);
 }
 
-void draw_text(vec2 pos, const char* message, size msg_len, Color color, bool monochrome)
+void draw_text(vec2 pos, const char* message, size msg_len, Color color, u8 scale)
 {
-	i32 pen_x = pos.x - font_min_xoff;
-	i32 pen_y = pos.y - font_min_yoff;
-	int threshold = monochrome ? 128 : 0;
-
+	i32 pen_x = pos.x - font_min_xoff * scale;
+	i32 pen_y = pos.y - font_min_yoff * scale;
+	
 	for (size i = 0; i < msg_len; i++)
 	{
 		if (message[i] == '\0')
@@ -255,20 +255,58 @@ void draw_text(vec2 pos, const char* message, size msg_len, Color color, bool mo
 			for (int dx = cdata.x0; dx < cdata.x1; dx++)
 			{
 				u8 grey = font_data[dy * font_width + dx];
-				if (grey <= threshold)
+				if (grey == 0)
 					continue;
 
-				u32 x = pen_x + (dx - cdata.x0 + cdata.xoff);
-				u32 y = pen_y + (dy - cdata.y0 + cdata.yoff);
+				u32 x = pen_x + (dx - cdata.x0 + cdata.xoff) * scale;
+				i32 y = pen_y + (dy - cdata.y0 + cdata.yoff) * scale;
 
-				size pos = y * DISPLAY_WIDTH + x;
-				display[pos].r = (display[pos].r * (255 - grey) + color.r * grey) / 255;
-				display[pos].g = (display[pos].g * (255 - grey) + color.g * grey) / 255;
-				display[pos].b = (display[pos].b * (255 - grey) + color.b * grey) / 255;
+				for (int scalex = 0; scalex < scale; scalex++)
+				{
+					for (int scaley = 0; scaley < scale; scaley++)
+					{
+						if (y + scaley < 0 || DISPLAY_HEIGHT < y + scaley) continue;
+						if (x + scalex < 0 || DISPLAY_WIDTH  < x + scalex) continue;
+						
+						size pos = (y + scaley) * DISPLAY_WIDTH + x + scalex;
+						display[pos].r = (display[pos].r * (255 - grey) + color.r * grey) / 255;
+						display[pos].g = (display[pos].g * (255 - grey) + color.g * grey) / 255;
+						display[pos].b = (display[pos].b * (255 - grey) + color.b * grey) / 255;
+					}
+				}
 			}
 		}
-		pen_x += cdata.xadvance;
+		pen_x += cdata.xadvance * scale;
 	}
+}
+
+vec2 measure_text(const char* message, size msg_len, u8 scale)
+{
+    i32 width = 0;
+    i32 height = 0;
+
+    for (size i = 0; i < msg_len; i++)
+    {
+        if (message[i] == '\0')
+            break;
+
+        bakedchar cdata = font_char_data[message[i] - font_first_char];
+
+        width += cdata.xadvance;
+
+        i32 glyph_height = cdata.y1 - cdata.y0;
+
+        if (glyph_height > height)
+            height = glyph_height;
+    }
+
+    width *= scale;
+    height *= scale;
+
+    return (vec2){
+        .x = width,
+        .y = height
+    };
 }
 
 #endif

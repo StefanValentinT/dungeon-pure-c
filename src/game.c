@@ -23,29 +23,58 @@ static_assert(AUDIO_SAMPLE_RATE % FPS == 0, "Audio sample rate must be divisible
 #define AUDIO_CAPACITY (AUDIO_FRAMES * AUDIO_CHANNELS)
 
 static bool key_map[KEY_COUNT];
+static bool last_key_map[KEY_COUNT];
 
 static i16 audio[AUDIO_CAPACITY];
-static bool lock_mouse = false;
 
 #define CAMERA_SPEED 400.0
 #define CAMERA_SENSITIVITY 0.001
 
-vec3 camera_movement;
+bool mouse_in_window = true;
+bool lock_mouse = false;
 
+double mousex_relative, mousey_relative;
+double delta_mousex, delta_mousey;
 
 Chunk chunk;
 
+enum Scene
+{
+	SPLASH,
+	MENU,
+	GAME
+};
+
+struct {
+	enum Scene scene;
+	union {
+		struct {double time; } splash;
+	} as;
+} scene;
+
+#define SPEED 2.0
+#define PLAYER_HEIGHT 2
+
+typedef struct
+{
+	enum {PLAYER, CREATIVE} mode;
+	vec3 pos;
+	vec3 velocity;
+	bool on_ground;
+} Player;
+
+Player player;
 
 Game game_init()
 {
 	set_time_seed();
 	
 	camera_init();
-	camera_movement = make_vec3(0, 0, 0);
-
+	player = (Player) {PLAYER, make_vec3(0.0, 32.0, 0.0), make_vec3(0.0, 0.0, 0.0), false};
+	
 	chunk_init(&chunk, 0, 0);
 
-	clear_screen(BACKGROUND);
+	clear_screen(WHITE);
 
 	for (size i = 0; i < AUDIO_CAPACITY; i++)
 	{
@@ -54,18 +83,25 @@ Game game_init()
 
 	set_font(IOSEVKA);
 
+	scene.scene = GAME;
+	// scene.as.splash.time = 2.0;
 
 	return (Game){
 	    .fps = FPS,
 	    .limit_fps = LIMIT_FPS,
-
-	    .lock_mouse_on_next_frame = &lock_mouse,
 
 	    .display = display,
 	    .display_height = DISPLAY_HEIGHT,
 	    .display_width = DISPLAY_WIDTH,
 
 	    .key_map = key_map,
+	    
+	    .lock_mouse = &lock_mouse,
+	    .delta_mousex = &delta_mousex,
+	    .delta_mousey = &delta_mousey,
+	    .mouse_in_window = &mouse_in_window,
+	    .mousex_relative = &mousex_relative,
+	    .mousey_relative = &mousey_relative,
 
 	    .audio = audio,
 	    .audio_sample_rate = AUDIO_SAMPLE_RATE,
@@ -94,8 +130,6 @@ void audio_update()
 	}
 }
 
-double splash_time = 0.5;
-
 void draw_world()
 {
 	renderer_flush();
@@ -110,13 +144,19 @@ void draw_world()
 
 	char vmsg[50];
 	snprintf(vmsg, sizeof(vmsg), "Vertex count  : %ld", renderer_get_vertex_count());
-	draw_text(make_vec2(10, 50), vmsg, sizeof(vmsg), RED, false);
+	draw_text(make_vec2(10, 50), vmsg, sizeof(vmsg), RED, 1);
 	snprintf(vmsg, sizeof(vmsg), "Vertices drawn: %ld", draw_count);
-	draw_text(make_vec2(10, 75), vmsg, sizeof(vmsg), RED, false);
+	draw_text(make_vec2(10, 82), vmsg, sizeof(vmsg), RED, 1);
+	snprintf(vmsg, sizeof(vmsg), "Game Mode: %s", player.mode == PLAYER ? "Player" : "Creative");
+	draw_text(make_vec2(10, 112), vmsg, sizeof(vmsg), RED, 1);
 }
 
 void update_keys()
 {
+	if (key_map[KeyQ])
+	{
+		exit(0);
+	}
 	if (key_map[KeyEscape])
 	{
 		lock_mouse = false;
@@ -127,83 +167,185 @@ void update_keys()
 	}
 	if (key_map[KeyW])
 	{
-		camera_movement.z = 1;
+		player.velocity.z = +1.0;
 	}
 	if (key_map[KeyS])
 	{
-		camera_movement.z = -1;
+		player.velocity.z = -1.0;
 	}
 	if (key_map[KeyD])
 	{
-		camera_movement.x = 1;
+		player.velocity.x = +1.0;
 	}
 	if (key_map[KeyA])
 	{
-		camera_movement.x = -1;
+		player.velocity.x = -1.0;
 	}
 	if (key_map[KeySpace])
 	{
-		camera_movement.y = 1;
+		if (player.mode == CREATIVE)
+		{
+			player.velocity.y = +1.0;
+		}
+		else if (player.on_ground)
+		{
+			player.velocity.y = +3.5;
+		}
 	}
 	if (key_map[KeyShift])
 	{
-		camera_movement.y = -1;
+		if (player.mode == CREATIVE)
+		{
+			player.velocity.y = -1.0;
+		}
 	}
+	if (key_map[KeyR] && !last_key_map[KeyR])
+	{
+		if (player.mode == PLAYER) player.mode = CREATIVE;
+		else if (player.mode == CREATIVE) player.mode = PLAYER;
+	}
+
+	for (int i = 0; i < KEY_COUNT; i++)
+	{
+		last_key_map[i] = key_map[i];
+	}
+}
+
+double player_velocy(double y, float dt)
+{
+	return y - (9.81 * dt);	
+}
+
+void player_update(float dt)
+{
+	double delta_x = camera.forward.x * player.velocity.z * SPEED * dt;
+	double delta_z = camera.forward.z * player.velocity.z * SPEED * dt;
+
+	delta_x += camera.right.x * player.velocity.x * SPEED * dt;
+	delta_z += camera.right.z * player.velocity.x * SPEED * dt;
+
+	bool do_move = true;
+	for (int dy = 0; dy < PLAYER_HEIGHT; dy++)
+	{
+		int cx = (int)ceil(player.pos.x + delta_x);
+		int cz = (int)ceil(player.pos.z + delta_z);
+		if (chunk_get(&chunk, cx, floor(player.pos.y) + dy, cz))
+		{
+			do_move = false;
+		}
+	}
+	if (do_move)
+	{
+		player.pos.x += delta_x;
+		player.pos.z += delta_z;
+	}
+
+	player.pos.y += player.velocity.y * SPEED * dt;
+
+	if (player.mode == PLAYER)
+	{
+		player.velocity.x = 0;
+		player.velocity.z = 0;
+
+		int bx = (int)ceil(player.pos.x);
+		int bz = (int)ceil(player.pos.z);
+
+		if (bx >= 0 && bx < CHUNK_SIZE &&
+		    bz >= 0 && bz < CHUNK_SIZE)
+		{
+			int height = chunk_height(&chunk, bx, bz);
+			if (player.pos.y > height)
+			{
+				player.velocity.y = player_velocy(player.velocity.y, dt);
+				player.on_ground = false;
+			}
+			else
+			{
+				player.velocity.y = 0;
+				player.pos.y = height;
+				player.on_ground = true;
+			}
+		} else
+		{
+			player.velocity.y = player_velocy(player.velocity.y, dt);
+			player.on_ground = false;
+		}
+	} else
+	{
+		player.velocity.x = 0;
+		player.velocity.z = 0;
+		player.velocity.y = 0;
+	}
+
+	camera.pos.x = player.pos.x * BLOCK_SIZE;
+	camera.pos.y = (player.pos.y + PLAYER_HEIGHT) * BLOCK_SIZE;
+	camera.pos.z = player.pos.z * BLOCK_SIZE;
 }
 
 char out_buffer[256];
 
 void draw_scene(float dt)
 {
-	clear_screen(BACKGROUND);
 	update_keys();
 
-	const double speed = CAMERA_SPEED * dt;
-	camera_move(camera_movement.x, camera_movement.y, camera_movement.z, speed);
-	camera_movement.x = 0;
-	camera_movement.y = 0;
-	camera_movement.z = 0;
-	
 	// audio_update();
 	draw_world();
 
-	draw_text(make_vec2(10, DISPLAY_HEIGHT - 50), out_buffer, sizeof(out_buffer), RED, false);
+	draw_text(make_vec2(10, DISPLAY_HEIGHT - 50), out_buffer, sizeof(out_buffer), RED, 1);
 	
 	double fps = 1.0 / dt;
 	draw_fps(fps);
 }
 
-void game_update(float dt)
-{
-	if (splash_time > 0)
-	{
-		draw_image(SPLASH2_IMAGE);
-		splash_time -= dt;
-	} else
-	{
-		draw_scene(dt);
-	}
-}
-
 #define MAX_PITCH (PI / 2.0)
 
-void game_mouse_moved(int dx, int dy)
+void camera_update(int dx, int dy)
 {
-	double yaw = camera_get_yaw();
-	double pitch = camera_get_pitch();
-	yaw -= dx * CAMERA_SENSITIVITY;
-	pitch -= dy * CAMERA_SENSITIVITY;
+	camera.yaw -= dx * CAMERA_SENSITIVITY;
+	camera.pitch -= dy * CAMERA_SENSITIVITY;
 
-	if (pitch > MAX_PITCH)
+	if (camera.pitch > MAX_PITCH)
 	{
-		pitch = MAX_PITCH;
-	} else if (pitch < -MAX_PITCH)
+		camera.pitch = MAX_PITCH;
+	} else if (camera.pitch < -MAX_PITCH)
 	{
-		pitch = -MAX_PITCH;
+		camera.pitch = -MAX_PITCH;
 	}
 
-	camera_set_yaw(yaw);
-	camera_set_pitch(pitch);
 	camera_recalculate();
 }
 
+void game_update(float dt)
+{
+	switch (scene.scene)
+	{
+		case SPLASH:
+			clear_screen(WHITE);
+			draw_image(SPLASH2_IMAGE);
+			scene.as.splash.time -= dt;
+			if (scene.as.splash.time < 0)
+			{
+				scene.scene = MENU;
+			}
+			break;
+		case MENU:
+			clear_screen(WHITE);
+			set_font(MONOGRAM);
+			const char* text = "The Game";
+			size text_len = 8;
+			u8 scale = 5;
+			vec2 text_size = measure_text(text, text_len, scale);
+			vec2 pos = {
+			    .x = (DISPLAY_WIDTH - text_size.x) / 2,
+			    .y = 20
+			};
+			draw_text(pos, text, text_len, BLACK, scale);
+			break;
+		case GAME:
+			clear_screen(SKY);
+			camera_update(delta_mousex, delta_mousey);
+			player_update(dt);
+			draw_scene(dt);
+			break;
+	}
+}

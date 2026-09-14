@@ -27,7 +27,7 @@ u64 get_time(void)
 	return NANOS_IN_SEC * ts.tv_sec + ts.tv_nsec;
 }
 
-Key rgfwKeyToKey(RGFW_key key)
+int rgfwKeyToKey(RGFW_key key)
 {
 	switch (key)
 	{
@@ -97,8 +97,7 @@ Key rgfwKeyToKey(RGFW_key key)
 		return KeyEscape;
 
 	default:
-		fprintf(stderr, "Unsupported key %d\n", key);
-		abort();
+		return -1;
 	}
 }
 
@@ -206,9 +205,6 @@ int main(void)
 	printf("target delta time = %llu\n", delta_time);
 
 	u64 start, end, delta = delta_time;
-	bool locked = false;
-	i32 lastMouseX = 0;
-	i32 lastMouseY = 0;
 
 	int fb_w = 0;
 	int fb_h = 0;
@@ -216,10 +212,15 @@ int main(void)
 	int viewport_h = 0;
 	int viewport_x = 0;
 	int viewport_y = 0;
+	
+	int mousex, mousey;
 
 	while (!RGFW_window_shouldClose(win))
 	{
 		start = get_time();
+
+		*game.delta_mousex = 0.0;
+		*game.delta_mousey = 0.0;
 
 		RGFW_event event;
 		while (RGFW_window_checkEvent(win, &event))
@@ -230,61 +231,30 @@ int main(void)
 			}
 			else if (event.type == RGFW_keyPressed)
 			{
-				Key key = rgfwKeyToKey(event.key.value);
-				game.key_map[key] = true;
-			}
-			else if (event.type == RGFW_keyReleased)
+				int key = rgfwKeyToKey(event.key.value);
+				if (key != -1)
+				{
+					game.key_map[key] = true;
+				}
+			} else if (event.type == RGFW_keyReleased)
 			{
-				Key key = rgfwKeyToKey(event.key.value);
-				game.key_map[key] = false;
-			}
-			else if (event.type == RGFW_mouseButtonPressed)
+				int key = rgfwKeyToKey(event.key.value);
+				if (key != -1)
+				{
+					game.key_map[key] = false;
+				}
+			} else if (event.type == RGFW_mouseButtonPressed)
 			{
 				game.key_map[MOUSE_BUTTON_LEFT] = true;
-			}
-			else if (event.type == RGFW_mouseButtonReleased)
+			} else if (event.type == RGFW_mouseButtonReleased)
 			{
 				game.key_map[MOUSE_BUTTON_LEFT] = false;
-			}
-			else if (locked && event.type == RGFW_mouseRawMotion)
+			} else if (*game.lock_mouse && event.type == RGFW_mouseRawMotion)
 			{
-				game_mouse_moved(event.delta.x, event.delta.y);
+				*game.delta_mousex = event.delta.x;
+				*game.delta_mousey = event.delta.y;
 			}
 		}
-
-
-		game_update((float)delta / NANOS_IN_SEC);
-
-		if (*game.lock_mouse_on_next_frame)
-		{
-			if (!locked)
-			{
-				RGFW_window_getMouse(win, &lastMouseX, &lastMouseY);
-
-				RGFW_window_showMouse(win, 0);
-				RGFW_window_setRawMouseMode(win, RGFW_TRUE);
-				locked = true;
-			}
-			RGFW_window_moveMouse(win, lastMouseX, lastMouseY);
-		}
-		else
-		{
-			if (locked)
-			{
-				RGFW_window_setRawMouseMode(win, RGFW_FALSE);
-				RGFW_window_showMouse(win, 1);
-				RGFW_window_moveMouse(win, lastMouseX, lastMouseY);
-
-				locked = false;
-			}
-		}
-
-		// PaError err = Pa_WriteStream(stream, game.audio, game.audioSampleRate / game.fps);
-		// if (err != paNoError)
-		// {
-		// 	fprintf(stderr, "PortAudio-Error: %s\n", Pa_GetErrorText(err));
-		// 	// break;
-		// }
 
 		int new_fb_w, new_fb_h;
 		RGFW_window_getSizeInPixels(win, &new_fb_w, &new_fb_h);
@@ -307,6 +277,45 @@ int main(void)
 
 		    glViewport(viewport_x, viewport_y, viewport_w, viewport_h);
 		}
+
+		if (!*game.lock_mouse)
+		{
+			RGFW_window_getMouse(win, &mousex, &mousey);
+			double mx = mousex * ((double)fb_w / game.display_width);
+			double my = mousey * ((double)fb_h / game.display_height);
+			double x_relative = (mx - viewport_x) / (double)viewport_w;
+			double y_relative = (my - viewport_y) / (double)viewport_h;
+			if (y_relative < 0.0 || y_relative > 1.0 || x_relative < 0.0  || x_relative > 1.0) {
+				*game.mousex_relative = -1.0;
+				*game.mousey_relative = -1.0;
+				*game.mouse_in_window = false;
+			} else {
+				*game.mousex_relative = x_relative;
+				*game.mousey_relative = y_relative;
+				*game.mouse_in_window = true;
+			}
+		}
+		
+		game_update((float)delta / NANOS_IN_SEC);
+
+		if (*game.lock_mouse)
+		{
+			RGFW_window_showMouse(win, 0);
+			RGFW_window_setRawMouseMode(win, RGFW_TRUE);
+			RGFW_window_captureMouse(win, true);
+		} else
+		{
+			RGFW_window_setRawMouseMode(win, RGFW_FALSE);
+			RGFW_window_showMouse(win, 1);
+			RGFW_window_captureMouse(win, false);
+		}
+
+		// PaError err = Pa_WriteStream(stream, game.audio, game.audioSampleRate / game.fps);
+		// if (err != paNoError)
+		// {
+		// 	fprintf(stderr, "PortAudio-Error: %s\n", Pa_GetErrorText(err));
+		// 	// break;
+		// }
 
 		glClear(GL_COLOR_BUFFER_BIT);
 		glTexSubImage2D(

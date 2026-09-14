@@ -14,6 +14,8 @@ typedef struct
 
 void chunk_init(Chunk* chunk, u64 x, u64 z);
 void chunk_draw(Chunk* chunk);
+int chunk_height(Chunk* c, int x, int z);
+bool chunk_get(Chunk* c, int x, int y, int z);
 
 #endif
 #if __INCLUDE_LEVEL__ == 0
@@ -43,6 +45,29 @@ void chunk_init(Chunk* chunk, u64 x, u64 z)
 			}
 		}
 	}
+}
+
+bool chunk_get(Chunk* chunk, int x, int y, int z)
+{
+	if ( x < 0 || x > CHUNK_SIZE - 1
+	  || y < 0 || y > CHUNK_SIZE - 1
+	  || x < 0 || x > CHUNK_SIZE - 1)
+	{
+		return false;
+	}
+	return chunk->present[chunk_index(x, y, z)];
+}
+
+int chunk_height(Chunk* chunk, int x, int z)
+{
+	int h = 0;
+	for (int gy = 0; gy < CHUNK_SIZE; gy++)
+	{
+		if (!chunk->present[chunk_index(x, gy, z)])
+			break;
+		h++;
+	}
+	return h;
 }
 
 void chunk_draw(Chunk* chunk)

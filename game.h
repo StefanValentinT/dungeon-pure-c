@@ -16,13 +16,20 @@ typedef struct
 	u32 fps;
 	bool limit_fps;
 
-	bool* lock_mouse_on_next_frame;
 	
 	Color* display;
 	u32 display_height;
 	u32 display_width;
 
 	bool* key_map;
+	
+	bool* lock_mouse;
+	double* delta_mousex;
+	double* delta_mousey;
+	
+	bool* mouse_in_window;
+	double* mousex_relative;
+	double* mousey_relative;
 
 	int16_t* audio;
 	u32 audio_sample_rate;
@@ -70,6 +77,5 @@ typedef enum
 
 Game game_init(void);
 void game_update(float dt);
-void game_mouse_moved(i32 deltaX, i32 deltaY);
 
 #endif
